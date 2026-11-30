@@ -57,16 +57,21 @@ in
     '';
 
     functions = {
-      # Keep the full prompt in the scrollback.
+      # Keep the full prompt in the scrollback, with the time the command was
+      # started in front of its first line (`12:34:56 ~ took 21s`, skipping the
+      # blank line from starship's add_newline).
       starship_transient_prompt_func = {
-        body = "starship prompt $argv";
-      };
-      # Stamp the time the command was started on the right of its line.
-      starship_transient_rprompt_func = {
         body = ''
-          set_color $fish_color_comment
-          printf %s (date +%H:%M:%S)
-          set_color --reset
+          set -l lines (starship prompt $argv)
+          set -l i 1
+          # Under fish, add_newline's blank line is `\e[J`, so ignore escapes.
+          while test $i -lt (count $lines)
+              and test -z "$(string replace -ra '\e\[[0-9;]*[A-Za-z]' "" -- $lines[$i])"
+              set i (math $i + 1)
+          end
+          set lines[$i] (set_color $fish_color_comment)(date +%H:%M:%S)(set_color normal)" $lines[$i]"
+          printf '%s\n' $lines[1..-2]
+          printf %s $lines[-1]
         '';
       };
       # Alt+E edits the command line in the terminal editor ($EDITOR), Alt+V in

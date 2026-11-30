@@ -81,7 +81,17 @@
   programs.fzf = {
     enable = true;
 
-    defaultCommand = "${lib.getExe config.programs.fd.package} --type f";
+    defaultCommand = "${lib.getExe config.programs.fd.package}";
+    fileWidgetCommand = "${lib.getExe config.programs.fd.package} --type f";
+    changeDirWidgetCommand = "${lib.getExe config.programs.fd.package} --type d";
+
+    # Read by every fzf invocation
+    defaultOptions = [
+      "--layout=reverse"
+      "--border=rounded"
+      "--info=inline-right"
+      "--cycle"
+    ];
   };
 
   programs.ripgrep-all = {
@@ -114,7 +124,38 @@
         run = "search --via=rga";
         desc = "Search files by content via ripgrep-all";
       }
+      {
+        on = [
+          "g"
+          "F"
+        ];
+        run = "plugin first-file";
+        desc = "Go to first file";
+      }
     ];
+
+    # Moves the cursor to the first entry that isn't a directory. Directories
+    # sort first, so this skips past them, also in search results.
+    plugins.first-file = pkgs.writeTextDir "main.lua" ''
+      local steps = ya.sync(function()
+        local folder = cx.active.current
+        for i = 1, #folder.files do
+          if not folder.files[i].cha.is_dir then
+            -- files is 1-based, cursor 0-based; arrow takes relative steps.
+            return i - 1 - folder.cursor
+          end
+        end
+      end)
+
+      return {
+        entry = function()
+          local n = steps()
+          if n and n ~= 0 then
+            ya.emit("arrow", { n })
+          end
+        end,
+      }
+    '';
   };
 
   programs.less = {
