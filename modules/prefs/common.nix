@@ -1,7 +1,7 @@
 # Shared prefs: the portable options consumed by both NixOS and home-manager.
 # default.nix layers the NixOS-only nixos.* and hosted.* options on top of this;
 # home-manager imports this file directly so neither exists in an HM eval.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   inherit (lib) mkEnableOption mkOption types;
 
@@ -110,6 +110,14 @@ in
       type = types.nullOr types.str;
       default = null;
       description = "Primary email address, or null on hosts without an interactive user.";
+    };
+
+    flakePath = mkOption {
+      type = types.nullOr types.str;
+      default =
+        if config.prefs.user.name != null then "/home/${config.prefs.user.name}/nix-config" else null;
+      defaultText = lib.literalExpression ''"/home/''${config.prefs.user.name}/nix-config"'';
+      description = "Local checkout of this flake, used by nh and nixd. Null without an interactive user.";
     };
 
     profile = {

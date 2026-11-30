@@ -65,8 +65,22 @@
   programs.claude-code = {
     enable = true;
     enableMcpIntegration = true;
+
+    # Merged into a writable settings.json on activation.
+    # Removing a key here leaves it in the file.
+    mutableSettings = true;
+    settings = {
+      language = "english";
+      switchModelsOnFlag = false;
+      permissions = {
+        defaultMode = "auto";
+        disableBypassPermissionsMode = "disable";
+      };
+    };
   };
 
+  # Tools that embed Claude Code (e.g. Zed's Claude Code agent) run this binary
+  # instead of the copy bundled with their SDK.
   home.sessionVariables = {
     CLAUDE_CODE_EXECUTABLE = lib.getExe config.programs.claude-code.finalPackage;
   };

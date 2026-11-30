@@ -27,20 +27,18 @@
   # this and re-enable enableFishIntegration then. That needs both:
   # https://github.com/nix-community/home-manager/pull/10076
   # https://github.com/NixOS/nixpkgs/pull/574115 (the templates it renders)
-  programs.fish.interactiveShellInit =
-    lib.mkIf config.programs.fish.enable
-      (
-        let
-          init = pkgs.runCommand "starship-init.fish" { } ''
-            ${lib.getExe config.programs.starship.package} init fish --print-full-init > $out
-          '';
-        in
-        ''
-          if test "$TERM" != dumb -a "$TERM" != linux
-            source ${init}
-          end
-        ''
-      );
+  programs.fish.interactiveShellInit = lib.mkIf config.programs.fish.enable (
+    let
+      init = pkgs.runCommand "starship-init.fish" { } ''
+        ${lib.getExe config.programs.starship.package} init fish --print-full-init > $out
+      '';
+    in
+    ''
+      if test "$TERM" != dumb -a "$TERM" != linux
+        source ${init}
+      end
+    ''
+  );
 
   # ls alternative
   programs.eza = {

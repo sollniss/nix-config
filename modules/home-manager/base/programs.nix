@@ -47,17 +47,27 @@
 
     programs = {
       home-manager.enable = true;
-      git.enable = true;
       bash.enable = true;
-    };
 
-    programs.git.settings.user = lib.mkIf (config.prefs.user.email != null) {
-      name = config.prefs.user.name;
-      email = config.prefs.user.email;
-    };
-    programs.jujutsu.settings.user = lib.mkIf (config.prefs.user.email != null) {
-      name = config.prefs.user.name;
-      email = config.prefs.user.email;
+      git = {
+        enable = true;
+        settings = {
+          # Plain-text diffs still come from git for some tools (editor
+          # gutters, gh pr diff, git add -p).
+          diff.algorithm = "histogram";
+          # jj doesn't support submodules.
+          alias.pullsub = "submodule update --recursive";
+          user = lib.mkIf (config.prefs.user.email != null) {
+            name = config.prefs.user.name;
+            email = config.prefs.user.email;
+          };
+        };
+      };
+
+      jujutsu.settings.user = lib.mkIf (config.prefs.user.email != null) {
+        name = config.prefs.user.name;
+        email = config.prefs.user.email;
+      };
     };
   };
 }

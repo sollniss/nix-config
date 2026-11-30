@@ -35,18 +35,34 @@ in
       mockgen
       oapi-codegen
 
-      # Cloud / infra / VCS
+      # Cloud / infra
       awscli2
       ssm-session-manager-plugin
-      gh
       terraform
     ]);
 
+  # Also registers gh as the git credential helper for GitHub. Auth stays in
+  # the unmanaged ~/.config/gh/hosts.yml.
+  programs.gh = {
+    enable = true;
+    settings.aliases.co = "pr checkout";
+  };
+
+  programs.git.settings = {
+    diff.tool = "default-difftool";
+    difftool.default-difftool.cmd = "code --wait --diff $LOCAL $REMOTE";
+    merge.tool = "code";
+    mergetool.code.cmd = "code --wait --merge $REMOTE $LOCAL $BASE $MERGED";
+  };
+
+  dev.nix.homeConfiguration = "terminal";
+
+  # nh home switch --impure
   programs.nh = {
     enable = true;
     clean.enable = true;
     clean.extraArgs = "--keep-since 7d --keep 2";
-    flake = "${config.home.homeDirectory}/git/nix-config";
+    homeFlake = "${config.prefs.flakePath}#homeConfigurations.${config.dev.nix.homeConfiguration}";
   };
 
   programs.starship.settings.aws.disabled = true;

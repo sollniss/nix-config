@@ -18,6 +18,6 @@ in
     enable = true;
     clean.enable = true;
     clean.extraArgs = "--keep-since 7d --keep 5";
-    flake = "/home/${config.prefs.user.name}/nix-config";
+    flake = config.prefs.flakePath;
   };
 }

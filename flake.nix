@@ -115,6 +115,7 @@
         ];
       };
 
+      # nh home switch --impure  (once applied; programs.nh.homeFlake points here)
       # home-manager switch --flake .#terminal --impure
       # home-manager switch --flake github:sollniss/nix-config#terminal --impure
       homeConfigurations.terminal = home-manager.lib.homeManagerConfiguration {
