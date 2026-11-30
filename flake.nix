@@ -115,8 +115,8 @@
         ];
       };
 
-      # home-manager switch --flake .#terminal
-      # home-manager switch --flake github:sollniss/nix-config#terminal
+      # home-manager switch --flake .#terminal --impure
+      # home-manager switch --flake github:sollniss/nix-config#terminal --impure
       homeConfigurations.terminal = home-manager.lib.homeManagerConfiguration {
         pkgs = import nixpkgs {
           system = "x86_64-linux";

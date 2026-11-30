@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   pkgs,
   ...
@@ -12,6 +13,10 @@ let
     programs.helix
     programs.fish
     programs.ssh
+
+    programs.devtools
+    dev.go
+    dev.nix
   ];
 in
 {
@@ -19,17 +24,42 @@ in
 
   home.stateVersion = "25.05";
 
-  # Extra packages.
-  home.packages = with pkgs; [
-    # development
-    #gopls # Go LSP
-    #nil # Nix LSP
-    nixd
-  ];
+  # Extra packages (helix gets neededPackages via extraPackages, but expose them
+  # on PATH for CLI use and Zed remote server).
+  home.packages =
+    config.dev.go.neededPackages
+    ++ config.dev.nix.neededPackages
+    ++ (with pkgs; [
+      # Go
+      go-jet
+      mockgen
+      oapi-codegen
 
-  # Extra programs.
-  programs.go = {
+      # Cloud / infra / VCS
+      awscli2
+      ssm-session-manager-plugin
+      gh
+      terraform
+    ]);
+
+  programs.nh = {
     enable = true;
-    env.GOPATH = "code/go";
+    clean.enable = true;
+    clean.extraArgs = "--keep-since 7d --keep 2";
+    flake = "${config.home.homeDirectory}/git/nix-config";
   };
+
+  programs.starship.settings.aws.disabled = true;
+
+  # Machine-specific setup that doesn't belong in the repo.
+  programs.bash.initExtra = ''
+    [ -f ~/.bashrc.local ] && . ~/.bashrc.local
+  '';
+  programs.bash.profileExtra = ''
+    [ -f ~/.profile.local ] && . ~/.profile.local
+  '';
+  programs.fish.interactiveShellInit = ''
+    test -f ~/.config/fish/local.fish; and source ~/.config/fish/local.fish
+  '';
+  programs.ssh.includes = [ "config.local" ];
 }

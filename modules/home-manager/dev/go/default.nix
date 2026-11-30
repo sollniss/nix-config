@@ -20,6 +20,7 @@
       gotools
       # gofumpt
       golangci-lint
+      golangci-lint-langserver
       delve
     ];
   };

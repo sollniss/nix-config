@@ -1,15 +1,10 @@
 {
   config,
-  pkgs,
   ...
 }:
 {
   programs.helix = {
-    extraPackages =
-      config.dev.go.neededPackages
-      ++ (with pkgs; [
-        golangci-lint-langserver
-      ]);
+    extraPackages = config.dev.go.neededPackages;
 
     languages.language = [
       {

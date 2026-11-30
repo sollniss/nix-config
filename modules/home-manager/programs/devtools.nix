@@ -67,6 +67,10 @@
     enableMcpIntegration = true;
   };
 
+  home.sessionVariables = {
+    CLAUDE_CODE_EXECUTABLE = lib.getExe config.programs.claude-code.finalPackage;
+  };
+
   # Claude Code writes this desktop entry itself but can no longer register it in the
   # Home Manager owned mimeapps.list, so declare the association here.
   xdg.mimeApps.defaultApplications."x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
