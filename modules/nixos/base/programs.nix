@@ -10,14 +10,15 @@ in
 
   programs.bash.enable = true;
 
-  # Git and nh are only needed on hosts that build locally.
+  # Git is only needed on hosts that build locally.
   # Hosts with a remote builder are deployed to, not built on.
   programs.git.enable = buildsLocally;
 
-  programs.nh = lib.mkIf buildsLocally {
+  # The nh CLI comes from home-manager (base/programs.nix). The system keeps
+  # the cleanup, since only a root `nh clean all` can drop system generations.
+  # The timer doesn't need programs.nh.enable.
+  programs.nh.clean = lib.mkIf buildsLocally {
     enable = true;
-    clean.enable = true;
-    clean.extraArgs = "--keep-since 7d --keep 5";
-    flake = config.prefs.flakePath;
+    extraArgs = "--keep-since 7d --keep 5";
   };
 }

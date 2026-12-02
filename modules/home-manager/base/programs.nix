@@ -1,5 +1,6 @@
 {
   config,
+  osConfig ? null,
   pkgs,
   lib,
   ...
@@ -62,6 +63,15 @@
             email = config.prefs.user.email;
           };
         };
+      };
+
+      nh = lib.mkIf (config.prefs.flakePath != null) {
+        enable = true;
+        flake = config.prefs.flakePath;
+        # Under NixOS the system runs `nh clean all`, which also covers this
+        # user's profiles. Only standalone home-manager cleans up itself.
+        clean.enable = osConfig == null;
+        clean.extraArgs = lib.mkDefault "--keep-since 7d --keep 5";
       };
 
       jujutsu.settings.user = lib.mkIf (config.prefs.user.email != null) {

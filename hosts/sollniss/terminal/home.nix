@@ -59,8 +59,6 @@ in
 
   # nh home switch --impure
   programs.nh = {
-    enable = true;
-    clean.enable = true;
     clean.extraArgs = "--keep-since 7d --keep 2";
     homeFlake = "${config.prefs.flakePath}#homeConfigurations.${config.dev.nix.homeConfiguration}";
   };
