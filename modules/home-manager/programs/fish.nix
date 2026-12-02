@@ -62,16 +62,14 @@ in
       # blank line from starship's add_newline).
       starship_transient_prompt_func = {
         body = ''
-          set -l lines (starship prompt $argv)
-          set -l i 1
-          # Under fish, add_newline's blank line is `\e[J`, so ignore escapes.
-          while test $i -lt (count $lines)
-              and test -z "$(string replace -ra '\e\[[0-9;]*[A-Za-z]' "" -- $lines[$i])"
-              set i (math $i + 1)
-          end
-          set lines[$i] (set_color $fish_color_comment)(date +%H:%M:%S)(set_color normal)" $lines[$i]"
-          printf '%s\n' $lines[1..-2]
-          printf %s $lines[-1]
+          # Under fish, add_newline's blank line is `\e[J` (clear to end of
+          # screen). Drop it: the final rendering differs from the live prompt,
+          # so fish redraws it, and the clear would wipe the command line,
+          # which fish assumes is still on screen and doesn't redraw.
+          set -l prompt (starship prompt $argv | string replace -ra '\e\[0?J' "" | string collect)
+          set -l time (set_color $fish_color_comment)(date +%H:%M:%S)(set_color normal)
+          # Prefix the first line, after add_newline's leading newline.
+          string replace -r '^(\n*)' "\$1$time " -- $prompt | string collect
         '';
       };
       # Alt+E edits the command line in the terminal editor ($EDITOR), Alt+V in
