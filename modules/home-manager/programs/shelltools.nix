@@ -82,8 +82,8 @@
     enable = true;
 
     defaultCommand = "${lib.getExe config.programs.fd.package}";
-    fileWidgetCommand = "${lib.getExe config.programs.fd.package} --type f";
-    changeDirWidgetCommand = "${lib.getExe config.programs.fd.package} --type d";
+    fileWidget.command = "${lib.getExe config.programs.fd.package} --type f";
+    changeDirWidget.command = "${lib.getExe config.programs.fd.package} --type d";
 
     # Read by every fzf invocation
     defaultOptions = [
