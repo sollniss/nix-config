@@ -20,11 +20,33 @@
     enable = true;
   };
 
-  programs.difftastic = {
-    enable = true;
-    git.enable = true; # For some reason this enables git.
-    jujutsu.enable = config.programs.jujutsu.enable;
-  };
+  # difftastic only for commands typed into an interactive fish. git and jj
+  # themselves keep their plain unified diffs, so agents, editors and scripts
+  # get output they can parse.
+  programs.difftastic.enable = true;
+
+  programs.fish.functions =
+    let
+      difft = lib.getExe config.programs.difftastic.package;
+      jjDiffFormatter = builtins.toJSON [
+        difft
+        "--color=always"
+        "--sort-paths"
+        "--width=$width"
+        "$left"
+        "$right"
+      ];
+    in
+    {
+      git = {
+        wraps = "git";
+        body = "GIT_EXTERNAL_DIFF=${difft} command git $argv";
+      };
+      jj = lib.mkIf config.programs.jujutsu.enable {
+        wraps = "jj";
+        body = "command jj --config ${lib.escapeShellArg "ui.diff-formatter=${jjDiffFormatter}"} $argv";
+      };
+    };
 
   programs.mergiraf = {
     enable = true;

@@ -43,7 +43,7 @@
   # ls alternative
   programs.eza = {
     enable = true;
-    icons = "always";
+    icons = "auto";
     extraOptions = [
       "--group-directories-first"
       "--no-permissions"

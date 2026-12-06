@@ -20,8 +20,7 @@ in
 
   # Resolved catppuccin palette for the active flavor (color name -> { hex; rgb;
   # ... }), so sibling modules can theme from one source instead of each reading
-  # palette.json. Follows `catppuccin.flavor`. Read-only: change colors via
-  # `catppuccin.flavor`/`catppuccin.accent`, not by setting this.
+  # palette.json. Follows `catppuccin.flavor`.
   options.theme.palette = lib.mkOption {
     type = lib.types.attrs;
     readOnly = true;
