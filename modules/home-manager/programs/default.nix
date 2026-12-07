@@ -2,6 +2,7 @@
   anki = ./anki.nix;
   fish = ./fish.nix;
   firefox = ./firefox.nix;
+  foliate = ./foliate.nix;
   helix = ./helix.nix;
   keepassxc = ./keepassxc.nix;
   ssh = ./ssh.nix;

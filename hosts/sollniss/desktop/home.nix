@@ -16,6 +16,7 @@ let
 
     programs.anki
     programs.firefox
+    programs.foliate
     programs.keepassxc
     programs.thunderbird
     #programs.vscode
