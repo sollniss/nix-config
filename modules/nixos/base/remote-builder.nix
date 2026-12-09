@@ -46,6 +46,9 @@ in
       # Remove nixpkgs source (~200 MB) from the closure.
       nixpkgs.flake.setFlakeRegistry = false;
       nixpkgs.flake.setNixPath = false;
+      # The channel tarball ships programs.sqlite, which enables
+      # command-not-found; its dbPath points into the nixpkgs source.
+      programs.command-not-found.enable = false;
 
       # Same for nixos-install/enter/generate-config/build-vms/option/rebuild.
       system.disableInstallerTools = true;

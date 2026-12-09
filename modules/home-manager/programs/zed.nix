@@ -138,10 +138,10 @@ in
                 })
                 [
                   "^pwd$|^ls( -[alh]+)?$"
-                  "^git( --no-pager)?( --no-optional-locks)? (status( --short)?|diff( --(stat|check|cached))?)$"
+                  "^git( --no-pager)?( --no-optional-locks)? (status( --short)?|diff( --(stat|check|cached))?|log( --oneline)?( -n ?[0-9]+| -[0-9]+)?)$"
                   ''^nixfmt --check( [\w./-]+\.nix)+$''
                   "^nix flake check --no-build$"
-                  ''^go (test|vet) \./\.\.\.$''
+                  ''^go (test|vet|doc|version|env) \./\.\.\.$''
                 ];
           };
       };
