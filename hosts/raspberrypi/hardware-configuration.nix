@@ -124,6 +124,9 @@ in
   # Navidrome's own storage (SQLite database plus cover-art and transcode cache).
   fileSystems."/var/lib/navidrome" = ssd "navidrome" [ "compress=zstd" ];
 
+  # Stump's own storage (SQLite database plus thumbnail cache).
+  fileSystems."/var/lib/stump" = ssd "stump" [ "compress=zstd" ];
+
   # A copy-on-write filesystem and a database that rewrites pages in place
   # fragment each other badly, so this cluster wants NOCOW. Deliberately NOT
   # done with a nodatacow mount option: btrfs applies the filesystem-specific

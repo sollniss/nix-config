@@ -32,6 +32,11 @@
         # Second front-end over the same library, for UI comparison.
         feishin.enable = true;
       };
+      books = {
+        enable = true;
+        # Stump reads its library straight from a folder on the NAS share.
+        library = "/srv/nas/books";
+      };
       nas = {
         enable = true;
         path = "/srv/nas";

@@ -13,6 +13,7 @@
   slaac = ./slaac.nix;
   sogo = ./sogo.nix;
   ssh = ./ssh.nix;
+  stump = ./stump.nix;
   syncthing = ./syncthing.nix;
   wireguard = ./wireguard.nix;
 }

@@ -160,6 +160,24 @@ in
         };
       };
 
+      books = {
+        enable = mkEnableOption "Stump comic and ebook server, with OPDS for reader apps.";
+
+        library = mkOption {
+          type = types.path;
+          example = "/srv/nas/books";
+          description = ''
+            Directory holding the books. Stump only ever reads it; files get
+            there by other means (scp, the NAS share, ...). Registered as a
+            library and scanned once on first start; later additions show up
+            after a scan from the web UI, or on their own once the library's
+            file watcher is switched on there.
+
+            Has to exist and be readable by the stump user.
+          '';
+        };
+      };
+
       photos = {
         enable = mkEnableOption "Immich photo and video library.";
 

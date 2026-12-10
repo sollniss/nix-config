@@ -17,6 +17,7 @@ let
     services.sogo
     services.immich
     services.navidrome
+    services.stump
     services.feishin
     services.nas
     services.syncthing
