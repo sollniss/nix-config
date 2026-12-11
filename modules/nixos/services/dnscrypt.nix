@@ -6,7 +6,7 @@
 }:
 let
   network = config.prefs.network;
-  self = network.hosts.${config.prefs.nixos.hostname};
+  self = config.prefs.nixos.self;
   vpn = network.subnets.vpn;
 
   # Names the services hosted here registered for themselves, so LAN clients and
@@ -48,7 +48,7 @@ in
         # Protocol selection
         dnscrypt_servers = false;
         doh_servers = true;
-        odoh_servers = false; # As of Aptil 2026 there exists literally only a single ODoH relay ...
+        odoh_servers = false; # As of April 2026 there exists literally only a single ODoH relay ...
         ipv6_servers = true;
         http3 = true;
 

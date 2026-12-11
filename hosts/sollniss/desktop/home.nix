@@ -86,7 +86,15 @@ in
 
   programs.picard = {
     enable = true;
-    # settings = { rename_files = true; };
+    # Saving a tagged album files it into the music folder on the NAS share
+    # (mounted at /mnt/nas, see ./configuration.nix), which is the library
+    # Navidrome serves; its next scan picks the album up. Both options are
+    # locked in Picard's UI while they are set here.
+    settings = {
+      move_files = true;
+      move_files_to = "/mnt/nas/music";
+      # rename_files = true;
+    };
   };
 
   # Extra packages.
@@ -175,6 +183,7 @@ in
           "${config.home.homeDirectory}/sync/memos" = folder "memos";
           "/backup/photos" = folder "nas-photos";
           "/backup/music" = folder "nas-music";
+          "/backup/postgres" = folder "postgres-dumps";
         };
       };
   };
@@ -242,6 +251,34 @@ in
         IdentitiesOnly = true;
         ProxyCommand = "none";
       };
+    };
+  };
+
+  # The calendar on the pi (SOGo, modules/nixos/services/sogo.nix), over
+  # CalDAV; its tasks live in the same collection. Thunderbird asks for the
+  # account's password on first sync and keeps it from then on.
+  accounts.calendar.accounts.Personal = {
+    primary = true;
+    remote = {
+      type = "caldav";
+      url = "http://calendar.pi/SOGo/dav/d/Calendar/personal/";
+      userName = "d";
+    };
+    thunderbird.enable = true;
+  };
+  # The other account's calendar, still logged in as "d": SOGo grants every
+  # authenticated user the viewer roles on it (SOGoCalendarDefaultRoles), so it
+  # is readable but not writable. One login also avoids Thunderbird having to
+  # hold two sets of credentials for the same server.
+  accounts.calendar.accounts.M = {
+    remote = {
+      type = "caldav";
+      url = "http://calendar.pi/SOGo/dav/m/Calendar/personal/";
+      userName = "d";
+    };
+    thunderbird = {
+      enable = true;
+      readOnly = true;
     };
   };
 

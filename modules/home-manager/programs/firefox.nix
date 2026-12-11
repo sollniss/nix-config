@@ -319,7 +319,9 @@ in
           # https://wiki.archlinux.org/title/Firefox/Privacy#Disable/enforce_'Trusted_Recursive_Resolver'
           "network.dns.echconfig.enabled" = true;
           "network.dns.http3_echconfig.enabled" = true;
-          "network.trr.mode" = if isLocalDns then 0 else 2;
+          # 5 = off by choice. 0 is "default", which a Mozilla DoH rollout may turn on,
+          # bypassing the local resolver (and the *.pi names only it knows).
+          "network.trr.mode" = if isLocalDns then 5 else 2;
           "network.trr.uri" = "https://dns.quad9.net/dns-query";
 
           # Disable media cache from writing to disk in Private Browsing

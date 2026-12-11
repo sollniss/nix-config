@@ -6,9 +6,7 @@
   ...
 }:
 let
-  network = config.prefs.network;
   hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
 
   domain = "calendar.pi";
 
@@ -20,7 +18,7 @@ let
   # Fixed by services.memcached.enableUnixSocket.
   memcachedSocket = "/run/memcached/memcached.sock";
 
-  sandbox = inputs.self.lib.sandbox;
+  sandbox = inputs.self.lib.sandbox.base;
 
   # Accounts, managed entirely by this config. The login form rejects
   # empty passwords (the backend would accept them), so the password
@@ -114,8 +112,12 @@ let
   '';
 in
 {
-  # nginx hardening and the LAN/VPN-only firewall rules for port 80.
-  imports = [ ./nginx.nix ];
+  imports = [
+    # nginx hardening and the LAN/VPN-only firewall rules for port 80.
+    ./shared/nginx.nix
+    # No TCP listener, no network: SOGo connects over the unix socket only.
+    ./shared/postgres.nix
+  ];
 
   config = lib.mkIf config.prefs.hosted.calendar.enable {
     services.sogo = {
@@ -228,8 +230,6 @@ in
 
     services.postgresql = {
       enable = true;
-      # No TCP listener; SOGo connects over the unix socket only.
-      settings.listen_addresses = lib.mkForce "";
       ensureDatabases = [ "sogo" ];
       ensureUsers = [
         {
@@ -238,10 +238,6 @@ in
         }
       ];
     };
-    # With no TCP listener, the cluster needs no network stack at all; the unix
-    # socket works across network namespaces. ./immich.nix states the same.
-    systemd.services.postgresql.serviceConfig.PrivateNetwork = true;
-
     systemd.services.sogo-users-table = {
       description = "SOGo users table setup";
       after = [
@@ -336,8 +332,5 @@ in
         locations."= /SOGo/WebServerResources/js/Scheduler.services.js".alias = schedulerJs;
       };
     };
-
-    # Resolve ${domain} to this host for every client using the local resolver.
-    prefs.hosted.dns.cloaking.${domain} = self.ip;
   };
 }

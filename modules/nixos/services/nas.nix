@@ -9,7 +9,7 @@ let
   cfg = config.prefs.hosted.nas;
   network = config.prefs.network;
   hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
+  self = config.prefs.nixos.self;
 
   domain = "nas.pi";
   smbPort = 445;
@@ -19,22 +19,16 @@ let
   group = "nas";
   passwordPath = config.prefs.secrets.sambaPassword;
 
-  # A fixed user id.
-  # 399 is out of reach of both NixOS (400-999)
-  # and nixpkgs' static ids.
-  id = 399;
-
-  subnets = builtins.attrValues network.subnets;
-  cidrs = map (s: s.cidr) subnets;
-  cidrs6 = builtins.filter (c: c != null) (map (s: s.cidr6) subnets);
+  # The fixed uid and gid of the share's owner (see prefs.hosted.nas.id).
+  id = cfg.id;
 
   # Samba allow list.
   hostsAllow = [
     "127.0.0.1"
     "::1"
   ]
-  ++ cidrs
-  ++ cidrs6;
+  ++ network.cidrs4
+  ++ network.cidrs6;
 
   # NFS clients, pinned by address.
   nfsClients = lib.pipe network.hosts [
@@ -64,7 +58,7 @@ let
   ];
   exports = builtins.concatStringsSep " " (map (a: "${a}(${exportOptions})") nfsAddrs);
 
-  sandbox = inputs.self.lib.sandbox;
+  sandbox = inputs.self.lib.sandbox.base;
 in
 {
   config = lib.mkIf cfg.enable {

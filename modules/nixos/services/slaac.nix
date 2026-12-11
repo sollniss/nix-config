@@ -8,7 +8,7 @@ let
   cfg = config.prefs.hosted.slaac;
   network = config.prefs.network;
   hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
+  self = config.prefs.nixos.self;
   lan = network.subnets.${self.subnet};
 in
 {

@@ -6,9 +6,6 @@
 }:
 let
   cfg = config.prefs.hosted.music;
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
 
   domain = "feishin.pi";
   # Identity nginx asserts towards navidrome; keep in sync with ./navidrome.nix.
@@ -110,7 +107,7 @@ let
 in
 {
   imports = [
-    ./nginx.nix
+    ./shared/nginx.nix
     ./navidrome.nix
   ];
 
@@ -171,8 +168,5 @@ in
         '';
       };
     };
-
-    # Resolve ${domain} to this host for every client using the local resolver.
-    prefs.hosted.dns.cloaking.${domain} = self.ip;
   };
 }

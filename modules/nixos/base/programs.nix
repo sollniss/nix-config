@@ -1,8 +1,7 @@
 { config, lib, ... }:
 let
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  buildsLocally = !(network.hosts ? ${hostname}) || network.hosts.${hostname}.builder == null;
+  self = config.prefs.nixos.self;
+  buildsLocally = self == null || self.builder == null;
 in
 {
   # Don't need perl, rsync and strace.

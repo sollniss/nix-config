@@ -122,7 +122,7 @@
         pkgs = import nixpkgs {
           system = "x86_64-linux";
           config.allowUnfree = true;
-          overlays = import ./modules/overlays { inherit inputs; };
+          overlays = import ./overlays { inherit inputs; };
         };
         extraSpecialArgs = {
           inherit inputs;
@@ -132,7 +132,7 @@
         ];
       };
 
-      lib.sandbox = import ./modules/nixos/sandbox.nix;
+      lib = import ./lib;
 
       modules = {
         nixos = import ./modules/nixos // {

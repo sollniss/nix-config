@@ -3,15 +3,15 @@
 { config, lib, ... }:
 let
   cfg = config.prefs.hosted.subnetOnlyPorts;
-  subnets = builtins.attrValues config.prefs.network.subnets;
+  network = config.prefs.network;
 
-  cidrs4 = map (s: s.cidr) subnets;
-  cidrs6 = [ "fe80::/10" ] ++ builtins.filter (c: c != null) (map (s: s.cidr6) subnets);
+  cidrs4 = network.cidrs4;
+  cidrs6 = [ "fe80::/10" ] ++ network.cidrs6;
 
   # ULA destinations are unreachable from the internet (fc00::/7 is unrouted),
   # so packets addressed to this host's ULAs are from a known subnet even when
   # sourced from a GUA.
-  dstCidrs6 = builtins.filter (c: c != null) (map (s: s.cidr6) subnets);
+  dstCidrs6 = network.cidrs6;
 
   csv = builtins.concatStringsSep ", ";
 

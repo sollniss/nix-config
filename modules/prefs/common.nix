@@ -91,12 +91,30 @@ let
     };
   };
 
-  networkType = types.submodule {
-    options = {
-      subnets = mkOption { type = types.attrsOf subnetType; };
-      hosts = mkOption { type = types.attrsOf hostType; };
-    };
-  };
+  networkType = types.submodule (
+    { config, ... }:
+    {
+      options = {
+        subnets = mkOption { type = types.attrsOf subnetType; };
+        hosts = mkOption { type = types.attrsOf hostType; };
+
+        # Derived from subnets, so everything that confines a service to "the
+        # known subnets" (firewall, nginx, Samba, Syncthing) reads one list.
+        cidrs4 = mkOption {
+          type = types.listOf types.str;
+          readOnly = true;
+          default = map (s: s.cidr) (builtins.attrValues config.subnets);
+          description = "IPv4 CIDR of every subnet.";
+        };
+        cidrs6 = mkOption {
+          type = types.listOf types.str;
+          readOnly = true;
+          default = builtins.filter (c: c != null) (map (s: s.cidr6) (builtins.attrValues config.subnets));
+          description = "IPv6 CIDR of every subnet that has one.";
+        };
+      };
+    }
+  );
 in
 {
   options.prefs = {

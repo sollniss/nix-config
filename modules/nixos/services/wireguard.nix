@@ -12,8 +12,7 @@ let
   network = config.prefs.network;
   vpn = network.subnets.vpn;
 
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
+  self = config.prefs.nixos.self;
 
   hasIPv6 = vpn.gateway6 != null;
 
@@ -32,9 +31,12 @@ let
   # Use the smaller value (1360) so a single clamp covers both.
   mss = 1360;
 
-  sandbox = inputs.self.lib.sandbox;
+  sandbox = inputs.self.lib.sandbox.base;
 in
 {
+  # Creates the directory the key is generated into.
+  imports = [ ./shared/secrets.nix ];
+
   config = lib.mkIf config.prefs.hosted.vpn.enable {
     # Ensure WireGuard private key exists before networkd starts.
     # The key must be readable by the systemd-network user.
@@ -70,16 +72,6 @@ in
         # Re-derived on every run.
         wg pubkey < "${keyPath}" > "${keyPath}.pub"
       '';
-    };
-
-    # ReadWritePaths above refuses to start the unit while the secrets directory
-    # is missing, which it is on a first boot. ./immich.nix states the
-    # identical rule under the same name, so the two merge into one line
-    # instead of colliding.
-    systemd.tmpfiles.settings.secrets.${dirOf keyPath}.d = {
-      user = "root";
-      group = "root";
-      mode = "0755";
     };
 
     systemd.network = {

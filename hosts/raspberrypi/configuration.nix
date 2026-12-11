@@ -23,7 +23,10 @@ let
     services.syncthing
   ];
 
-  sandbox = inputs.self.lib.sandbox;
+  sandbox = inputs.self.lib.sandbox.base;
+
+  # Where the nightly database dumps go: a Syncthing folder (see ./default.nix).
+  dumpDir = config.prefs.hosted.sync.folders.postgres-dumps;
 in
 {
   imports = nixosModules;
@@ -177,6 +180,78 @@ in
       Persistent = true;
     };
   };
+
+  # Nightly dump of the whole PostgreSQL cluster: SOGo's calendars and Immich's
+  # albums and metadata, none of which exist anywhere but in the database.
+  # The cluster sits on the one SSD, and the snapshots above neither cover its
+  # subvolume nor would outlive the disk. The dumps land in a Syncthing folder
+  # the desktop keeps a receive-only replica of, so they are off this host
+  # within minutes. The last seven are kept, so a mistake has a week to be
+  # noticed before every copy carries it.
+  #
+  # Restore into an empty cluster, as the postgres user:
+  #   zstd -dc postgres-YYYY-MM-DD.sql.zst | psql -d postgres
+  systemd.services.postgres-dump = {
+    description = "Dump all PostgreSQL databases";
+    after = [ "postgresql.service" ];
+    requires = [ "postgresql.service" ];
+    # Without the pool mounted, fail instead of dumping onto the SD card.
+    unitConfig.RequiresMountsFor = [ dumpDir ];
+    path = [
+      config.services.postgresql.package
+      pkgs.zstd
+    ];
+    serviceConfig = sandbox // {
+      Type = "oneshot";
+
+      # postgres for the peer-authenticated superuser connection the dump
+      # needs, in Syncthing's group to get into the folder (2770, as every
+      # Syncthing folder here).
+      User = "postgres";
+      Group = config.services.syncthing.group;
+
+      # Only the unix socket.
+      PrivateNetwork = true;
+      ReadWritePaths = [ dumpDir ];
+      IOSchedulingClass = "idle";
+    };
+    script = ''
+      set -euo pipefail
+      cd ${lib.escapeShellArg dumpDir}
+
+      out="postgres-$(date +%F).sql.zst"
+      trap 'rm -f "$out.tmp"' EXIT
+
+      # Under a temporary name first, so a dump that fails halfway never
+      # stands in for a complete one.
+      pg_dumpall --clean --if-exists | zstd -q > "$out.tmp"
+      mv -f "$out.tmp" "$out"
+
+      # Keep the seven newest. By name rather than by age, so a week of
+      # failed runs does not prune the last good dump.
+      ls -1 postgres-*.sql.zst | head -n -7 | xargs -r rm -f --
+    '';
+  };
+  systemd.timers.postgres-dump = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      # After Immich's own nightly jobs (02:00).
+      OnCalendar = "*-*-* 03:00:00";
+      Persistent = true;
+    };
+  };
+
+  # The dumps hold every calendar entry and Immich's whole database, and the
+  # folder's group is shared with the other services reading the NAS (Immich,
+  # Navidrome, Stump). A default ACL keeps the group out of the files and lets
+  # in the one user that has to read them, Syncthing's. With a default ACL the
+  # creating process's umask no longer applies; these entries decide alone.
+  systemd.tmpfiles.settings.postgres-dump.${dumpDir}."a+".argument = lib.concatStringsSep "," [
+    "d:user::rwx"
+    "d:user:${config.services.syncthing.user}:r--"
+    "d:group::---"
+    "d:other::---"
+  ];
 
   # We run our own DNS with dnscrypt-proxy.
   services.resolved.enable = lib.mkForce false;

@@ -1,13 +1,12 @@
 { config, lib, ... }:
 let
   network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  hasEntry = network.hosts ? ${hostname};
+  self = config.prefs.nixos.self;
+  hasEntry = self != null;
 in
 {
   config = lib.mkIf (hasEntry && !config.networking.networkmanager.enable) (
     let
-      self = network.hosts.${hostname};
       subnet = network.subnets.${self.subnet};
     in
     {

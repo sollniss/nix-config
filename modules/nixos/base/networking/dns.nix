@@ -1,8 +1,7 @@
 { config, lib, ... }:
 let
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  hasEntry = network.hosts ? ${hostname} && network.hosts.${hostname}.dns != [ ];
+  self = config.prefs.nixos.self;
+  hasEntry = self != null && self.dns != [ ];
 
   fallbackDns = [
     # Quad9
@@ -12,7 +11,7 @@ let
     "149.112.112.112"
   ];
 
-  dnsServers = if hasEntry then network.hosts.${hostname}.dns else fallbackDns;
+  dnsServers = if hasEntry then self.dns else fallbackDns;
 in
 {
   networking = {

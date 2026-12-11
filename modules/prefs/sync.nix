@@ -52,5 +52,13 @@
       ];
       receiveOnly = [ "nixos" ];
     };
+    postgres-dumps = {
+      id = "postgres-dumps";
+      hosts = [
+        "nixos"
+        "raspberrypi"
+      ];
+      receiveOnly = [ "nixos" ];
+    };
   };
 }

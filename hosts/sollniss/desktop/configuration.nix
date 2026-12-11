@@ -52,19 +52,19 @@ in
   # /tmp in RAM.
   boot.tmp.useTmpfs = true;
 
-  # Syncthing
-  # 22000 for the sync protocol (TCP) and QUIC (UDP)
-  # 21027 for local discovery
+  # Syncthing: the sync protocol (TCP) and QUIC (UDP) on one port, local
+  # discovery on the other.
   prefs.hosted.subnetOnlyPorts = {
-    tcp = [ 22000 ];
+    tcp = [ config.prefs.sync.port ];
     udp = [
-      22000
-      21027
+      config.prefs.sync.port
+      config.prefs.sync.discoveryPort
     ];
   };
 
-  # NAS share on the pi, over NFSv4.
-  users.groups.nas.gid = 399;
+  # NAS share on the pi, over NFSv4. NFS carries numeric ids, so the group
+  # gets the gid the share is owned by there.
+  users.groups.nas.gid = config.prefs.hosted.nas.id;
   users.users.${config.prefs.user.name}.extraGroups = [ "nas" ];
 
   fileSystems."/mnt/nas" = {

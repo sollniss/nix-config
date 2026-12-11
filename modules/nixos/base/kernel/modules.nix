@@ -77,7 +77,7 @@ in
       "romfs" # Read-Only Memory File System
       "rxrpc" # AFS dependency, main cause of Dirty Frag
       "ubifs" # Unsorted Block Image File System
-      "ufs" # Universal Flash Storage
+      "ufs" # Unix File System (BSD)
       "zonefs" # Zone filesystem for Zoned block devices
     ]
 

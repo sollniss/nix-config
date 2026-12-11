@@ -148,50 +148,46 @@ in
     #
     # Deliberately not ProcSubset=pid: nothing here needs the rest of /proc, but
     # it is not worth finding out the hard way which Go library reads it.
-    systemd.services.syncthing.serviceConfig =
-      let
-        subnets = builtins.attrValues network.subnets;
-      in
-      {
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        ReadWritePaths = lib.unique (
-          lib.attrValues cfg.folders
-          ++ [
-            config.services.syncthing.dataDir
-            config.services.syncthing.configDir
-            config.services.syncthing.databaseDir
-          ]
-        );
-
-        # Upstream subtracts a handful; a non-root daemon needs none at all.
-        CapabilityBoundingSet = lib.mkForce "";
-
-        IPAddressDeny = "any";
-        IPAddressAllow = [
-          "localhost"
-          "link-local"
-          "multicast"
-          "255.255.255.255/32"
+    systemd.services.syncthing.serviceConfig = {
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      ReadWritePaths = lib.unique (
+        lib.attrValues cfg.folders
+        ++ [
+          config.services.syncthing.dataDir
+          config.services.syncthing.configDir
+          config.services.syncthing.databaseDir
         ]
-        ++ map (s: s.cidr) subnets
-        ++ builtins.filter (c: c != null) (map (s: s.cidr6) subnets);
-        # AF_NETLINK to enumerate interfaces for local discovery.
-        RestrictAddressFamilies = [
-          "AF_INET"
-          "AF_INET6"
-          "AF_NETLINK"
-          "AF_UNIX"
-        ];
+      );
 
-        ProtectClock = true;
-        ProtectKernelLogs = true;
-        ProtectProc = "invisible";
-        LockPersonality = true;
-        SystemCallArchitectures = "native";
-        SystemCallFilter = [ "@system-service" ];
-        SystemCallErrorNumber = "EPERM";
-      };
+      # Upstream subtracts a handful; a non-root daemon needs none at all.
+      CapabilityBoundingSet = lib.mkForce "";
+
+      IPAddressDeny = "any";
+      IPAddressAllow = [
+        "localhost"
+        "link-local"
+        "multicast"
+        "255.255.255.255/32"
+      ]
+      ++ network.cidrs4
+      ++ network.cidrs6;
+      # AF_NETLINK to enumerate interfaces for local discovery.
+      RestrictAddressFamilies = [
+        "AF_INET"
+        "AF_INET6"
+        "AF_NETLINK"
+        "AF_UNIX"
+      ];
+
+      ProtectClock = true;
+      ProtectKernelLogs = true;
+      ProtectProc = "invisible";
+      LockPersonality = true;
+      SystemCallArchitectures = "native";
+      SystemCallFilter = [ "@system-service" ];
+      SystemCallErrorNumber = "EPERM";
+    };
 
     # Sync traffic and discovery from the known subnets only.
     prefs.hosted.subnetOnlyPorts = {

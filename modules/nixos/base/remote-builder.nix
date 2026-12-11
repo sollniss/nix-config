@@ -2,8 +2,8 @@
 let
   network = config.prefs.network;
   hostname = config.prefs.nixos.hostname;
-  hasHost = network.hosts ? ${hostname};
-  self = if hasHost then network.hosts.${hostname} else null;
+  self = config.prefs.nixos.self;
+  hasHost = self != null;
 
   buildTargets = lib.filterAttrs (_: h: h.builder == hostname) network.hosts;
   isBuildServer = hasHost && buildTargets != { };

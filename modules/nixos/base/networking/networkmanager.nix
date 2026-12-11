@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
   network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  hasEntry = network.hosts ? ${hostname};
+  self = config.prefs.nixos.self;
+  hasEntry = self != null;
 in
 {
   networking.useDHCP = false;
@@ -17,7 +17,6 @@ in
     ensureProfiles = lib.mkIf (hasEntry && config.prefs.nixos.interface != null) {
       profiles.static-lan =
         let
-          self = network.hosts.${hostname};
           subnet = network.subnets.${self.subnet};
         in
         {

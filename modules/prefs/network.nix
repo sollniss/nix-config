@@ -33,7 +33,7 @@
       subnet = "lan";
       dns = [ "192.168.1.101" ];
       # Trust paths signed by the desktop's signing key for remote deployments.
-      # sudo nix-store --generate-binary-cache-key nixos-desktop /etc/nix/signing-key.private /etc/nix/signing-key.public
+      # sudo nix-store --generate-binary-cache-key nixos-desktop /var/lib/secrets/nix-signing-key /var/lib/secrets/nix-signing-key.public
       signingKey = "nixos-desktop:Zc1ZNwDzEr/fBkktS9yrdDCDavc/koH16xOawRnAEMo=";
       userPubKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID/3EVlnhOuYLxus+1lG83Vto2kv7nAt/XbnYoXtldNd";
       # syncthing device-id --home ~/.local/state/syncthing

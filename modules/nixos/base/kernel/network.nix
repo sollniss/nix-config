@@ -8,7 +8,6 @@
   boot.kernel.sysctl = {
     # BBR+CAKE
     "net.ipv4.tcp_congestion_control" = "bbr";
-    "net.ipv6.tcp_congestion_control" = "bbr";
     "net.core.default_qdisc" = "cake";
     # Enable syn flood protection
     "net.ipv4.tcp_syncookies" = 1;

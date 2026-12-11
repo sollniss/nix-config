@@ -1,13 +1,11 @@
 {
+  inputs,
   config,
   lib,
   ...
 }:
 let
   cfg = config.prefs.hosted.music;
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
 
   domain = "music.pi";
   username = "music";
@@ -23,7 +21,7 @@ let
   artistImageFolder = "${cfg.musicFolder}/.artist-images";
 in
 {
-  imports = [ ./nginx.nix ];
+  imports = [ ./shared/nginx.nix ];
 
   config = lib.mkIf cfg.enable {
     # Navidrome has no declarative users. Instead of registering an account
@@ -72,19 +70,10 @@ in
 
     # Nothing executable outside the store (navidrome itself, ffmpeg, taglib),
     # so nothing it writes — database, caches, /tmp — can ever run as code.
-    #
-    # Two systemd quirks, both verified on systemd 262:
-    # - / alone misses the private /tmp, /var/tmp and /dev/shm, which systemd
-    #   mounts afresh after applying it, so they are listed explicitly.
-    # - Under RootDirectory these are host paths, not paths in the chroot:
-    #   an unprefixed "/" or "/tmp" is silently a no-op.
-    systemd.services.navidrome.serviceConfig.NoExecPaths = map (p: navidromeRoot + p) [
-      ""
-      "/tmp"
-      "/var/tmp"
-      "/dev/shm"
-    ];
-    systemd.services.navidrome.serviceConfig.ExecPaths = [ "${navidromeRoot}/nix/store" ];
+    # Relative to the chroot, as these are host paths (see sandbox.noExecIn).
+    systemd.services.navidrome.serviceConfig = {
+      inherit (inputs.self.lib.sandbox.noExecIn navidromeRoot) NoExecPaths ExecPaths;
+    };
 
     # The nixpkgs module runs navidrome in a RootDirectory chroot but provides
     # no /tmp — its taglib helper creates one lazily. The quick scanner writes
@@ -129,8 +118,5 @@ in
         };
       };
     };
-
-    # Resolve ${domain} to this host for every client using the local resolver.
-    prefs.hosted.dns.cloaking.${domain} = self.ip;
   };
 }

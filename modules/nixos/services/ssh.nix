@@ -1,8 +1,6 @@
 { config, lib, ... }:
 let
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = if hostname != null then network.hosts.${hostname} or null else null;
+  self = config.prefs.nixos.self;
 in
 {
   config = lib.mkIf config.prefs.hosted.ssh.enable {

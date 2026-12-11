@@ -18,6 +18,8 @@
         enable = true;
         sendRA = false;
       };
+      # http://home.pi, with a link to each of the web services below.
+      landing.enable = true;
       calendar.enable = true;
       photos = {
         enable = true;
@@ -54,6 +56,9 @@
           # above is nested in nas-photos and automatically excluded from it.
           nas-photos = "/srv/nas/photos";
           nas-music = "/srv/nas/music";
+          # Nightly database dumps (postgres-dump in ./configuration.nix),
+          # backed up onto the desktop.
+          postgres-dumps = "/mnt/pool/sync/postgres";
         };
       };
     };

@@ -5,8 +5,7 @@
 }:
 let
   network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
+  self = config.prefs.nixos.self;
   iface = config.prefs.nixos.interface;
   lan = network.subnets.${self.subnet};
 in

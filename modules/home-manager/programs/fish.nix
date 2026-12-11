@@ -109,7 +109,7 @@ in
       "," = {
         body = ''
           if not set -q argv[1]
-              echo "Usage: nr <command> [args...]"
+              echo "Usage: , <command> [args...]"
               return 1
           end
 

@@ -1,9 +1,3 @@
-# Immich: self-hosted photo and video library.
-#
-# Shares the PostgreSQL cluster and the nginx front-end that already exist on
-# this host (see ./sogo.nix and ./nginx.nix) rather than standing up its own,
-# but is otherwise self-contained: enabling prefs.hosted.photos is enough, with
-# or without any other hosted service.
 {
   inputs,
   config,
@@ -13,9 +7,6 @@
 }:
 let
   cfg = config.prefs.hosted.photos;
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
 
   domain = "photos.pi";
   port = 2283;
@@ -27,21 +18,23 @@ let
 
   keyFile = config.prefs.secrets.immichApiKey;
 
+  sandbox = inputs.self.lib.sandbox;
+
   # Sandbox settings shared by every provisioning unit below: the common
   # baseline, plus loopback-only networking, as they only ever talk to
   # immich-server. Each service merges its own settings (and any deviations) on
   # top with //.
-  hardening = inputs.self.lib.sandbox // {
-    RestrictAddressFamilies = [
-      "AF_INET"
-      "AF_UNIX"
-    ];
-    IPAddressDeny = "any";
-    IPAddressAllow = "localhost";
-  };
+  hardening = sandbox.loopback;
 in
 {
-  imports = [ ./nginx.nix ];
+  imports = [
+    ./shared/nginx.nix
+    # The database and its vector extensions are set up by the upstream
+    # module; this keeps the cluster off the network.
+    ./shared/postgres.nix
+    # Creates the directory immich-account files the API key into.
+    ./shared/secrets.nix
+  ];
 
   config = lib.mkIf cfg.enable {
     services.immich = {
@@ -102,17 +95,9 @@ in
     users.users.${config.services.immich.user}.extraGroups =
       lib.optional config.prefs.hosted.nas.enable "nas";
 
-    # The database and the vector extensions are set up by the upstream module;
-    # it connects over the unix socket, so, like SOGo, it needs no TCP listener.
-    # Harmless to state twice: both services force the same value.
-    services.postgresql.settings.listen_addresses = lib.mkForce "";
-    # With no TCP listener, the cluster needs no network stack at all. Clients
-    # still reach it: a unix socket in the filesystem works across network
-    # namespaces. Stated twice for the same reason as above.
-    systemd.services.postgresql.serviceConfig.PrivateNetwork = true;
-
-    # The same for Immich's Redis, as long as it is on its unix socket (the
-    # upstream default, which also sets its TCP port to 0).
+    # Like Postgres (./shared/postgres.nix), Immich's Redis needs no network stack as
+    # long as it is on its unix socket (the upstream default, which also sets
+    # its TCP port to 0).
     systemd.services.redis-immich.serviceConfig.PrivateNetwork =
       lib.mkIf (lib.hasPrefix "/" config.services.immich.redis.host) true;
 
@@ -130,10 +115,10 @@ in
     # - Syscalls limited to @system-service, failing with EPERM rather than
     #   killing the server should a code path need something else.
     #
-    # - Nothing executable outside the store. Node, sharp's native modules,
-    #   ffmpeg and exiftool all come from there; this keeps a file planted
-    #   anywhere writable (media location, /tmp, /dev/shm, /run) from ever
-    #   being exec'd or mapped as code, whatever the mount options.
+    # - Nothing executable outside the store (sandbox.noExec). Node, sharp's
+    #   native modules, ffmpeg and exiftool all come from there; this keeps a
+    #   file planted anywhere writable (media location, /tmp, /dev/shm, /run)
+    #   from ever being exec'd or mapped as code.
     #
     # Deliberately not MemoryDenyWriteExecute (V8 needs a JIT) nor
     # ProcSubset=pid (Node's os.cpus() reads /proc/stat, and sharp and Immich
@@ -144,15 +129,6 @@ in
         cfg.mediaLocation
       ]
       ++ lib.optional (cfg.externalLibrary != null) cfg.externalLibrary;
-      # / alone misses the private /tmp, /var/tmp and /dev/shm, which systemd
-      # mounts afresh after applying it (verified on systemd 262).
-      NoExecPaths = [
-        "/"
-        "/tmp"
-        "/var/tmp"
-        "/dev/shm"
-      ];
-      ExecPaths = [ "/nix/store" ];
       IPAddressDeny = "any";
       IPAddressAllow = "localhost";
       ProtectProc = "invisible";
@@ -160,7 +136,8 @@ in
       SystemCallArchitectures = "native";
       SystemCallFilter = [ "@system-service" ];
       SystemCallErrorNumber = "EPERM";
-    };
+    }
+    // sandbox.noExec;
 
     # The upstream module only tightens the permissions of an existing media
     # directory ("e"), which is enough for the default location because systemd
@@ -175,16 +152,6 @@ in
         group = config.services.immich.group;
         mode = "0700";
       };
-    };
-
-    # immich-account's ReadWritePaths refuses to start the unit while the
-    # secrets directory is missing, which it is on a first boot.
-    # ./wireguard.nix states the identical rule under the same name, so the two
-    # merge into one line instead of colliding.
-    systemd.tmpfiles.settings.secrets.${dirOf keyFile}.d = {
-      user = "root";
-      group = "root";
-      mode = "0755";
     };
 
     services.nginx = {
@@ -564,8 +531,5 @@ in
         done
       '';
     };
-
-    # Resolve ${domain} to this host for every client using the local resolver.
-    prefs.hosted.dns.cloaking.${domain} = self.ip;
   };
 }

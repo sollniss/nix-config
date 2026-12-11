@@ -12,9 +12,6 @@
 }:
 let
   cfg = config.prefs.hosted.books;
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  self = network.hosts.${hostname};
 
   domain = "books.pi";
   port = config.services.stump.port;
@@ -32,22 +29,15 @@ let
 
   # Sandbox for the provisioning unit: the common baseline, plus loopback-only
   # networking, as it only ever talks to stump.
-  hardening = inputs.self.lib.sandbox // {
-    RestrictAddressFamilies = [
-      "AF_INET"
-      "AF_UNIX"
-    ];
-    IPAddressDeny = "any";
-    IPAddressAllow = "localhost";
-  };
+  sandbox = inputs.self.lib.sandbox;
+  hardening = sandbox.loopback;
 in
 {
-  imports = [ ./nginx.nix ];
+  imports = [ ./shared/nginx.nix ];
 
   config = lib.mkIf cfg.enable {
     services.stump = {
       enable = true;
-      # Loopback only; LAN and VPN clients come in through nginx.
       ip = "127.0.0.1";
       openFirewall = false;
 
@@ -71,9 +61,9 @@ in
     # - The whole filesystem read-only, the library included, so Stump can
     #   never modify, convert or delete a book. Its state directory stays
     #   writable.
-    # - Nothing executable outside the store. Stump runs no helpers, so
-    #   nothing it writes, database and thumbnails included, can ever run as
-    #   code, whatever the mount options.
+    # - Nothing executable outside the store (sandbox.noExec). Stump runs no
+    #   helpers, so nothing it writes, database and thumbnails included, can
+    #   ever run as code.
     # - Loopback only. What Stump would fetch from the internet is all opt-in
     #   from the UI (update check, online metadata providers, Kobo store sync)
     #   and stays unavailable; reading, OPDS and local metadata need none of it.
@@ -82,15 +72,6 @@ in
     systemd.services.stump = {
       serviceConfig = {
         ProtectSystem = "strict";
-        # / alone misses the private /tmp, /var/tmp and /dev/shm, which systemd
-        # mounts afresh after applying it (verified on systemd 262).
-        NoExecPaths = [
-          "/"
-          "/tmp"
-          "/var/tmp"
-          "/dev/shm"
-        ];
-        ExecPaths = [ "/nix/store" ];
         IPAddressDeny = "any";
         IPAddressAllow = "localhost";
         ProtectProc = "invisible";
@@ -104,7 +85,8 @@ in
         ];
         SystemCallErrorNumber = "EPERM";
         UMask = "0077";
-      };
+      }
+      // sandbox.noExec;
 
       # The state directory and the library may each be their own mount, and
       # mounts like these are usually nofail. Without this, a missing disk
@@ -209,8 +191,5 @@ in
         echo "Registered library ${libraryName} at $path."
       '';
     };
-
-    # Resolve ${domain} to this host for every client using the local resolver.
-    prefs.hosted.dns.cloaking.${domain} = self.ip;
   };
 }

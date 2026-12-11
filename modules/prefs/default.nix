@@ -2,9 +2,11 @@
 # It is the shared core (./common.nix) plus the NixOS-only options: nixos.*
 # (hostname/interface) and hosted.* (the services a host runs). NixOS imports
 # this; home-manager imports ./common.nix and never sees either.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   inherit (lib) mkEnableOption mkOption types;
+
+  hostname = config.prefs.nixos.hostname;
 in
 {
   imports = [ ./common.nix ];
@@ -21,6 +23,17 @@ in
         type = types.nullOr types.str;
         default = null;
         description = "Primary network interface for this host.";
+      };
+
+      self = mkOption {
+        type = types.nullOr types.raw;
+        readOnly = true;
+        default = if hostname != null then config.prefs.network.hosts.${hostname} or null else null;
+        defaultText = lib.literalExpression "config.prefs.network.hosts.\${config.prefs.nixos.hostname} or null";
+        description = ''
+          This host's entry in the network topology (prefs/network.nix), looked
+          up by hostname. Null on a host the topology does not list.
+        '';
       };
     };
 
@@ -93,7 +106,22 @@ in
             once that filesystem is mounted.
           '';
         };
+
+        id = mkOption {
+          type = types.int;
+          default = 399;
+          description = ''
+            Fixed uid and gid of the account owning the share. NFS carries
+            numeric ids, so a client that mounts the share reads this too and
+            gives its own nas group the same gid. 399 is out of reach of both
+            NixOS (400-999) and nixpkgs' static ids.
+          '';
+        };
       };
+      landing.enable = mkEnableOption ''
+        A landing page at http://home.pi linking every web service hosted
+        here. Rides the shared nginx, so it only exists while at least one web
+        service does'';
       subnetOnlyPorts = {
         tcp = mkOption {
           type = types.listOf types.port;
