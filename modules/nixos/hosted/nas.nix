@@ -1,17 +1,20 @@
 {
   inputs,
   config,
+  globals,
   lib,
   pkgs,
   ...
 }:
 let
   cfg = config.prefs.hosted.nas;
-  network = config.prefs.network;
+  network = globals.network;
   hostname = config.prefs.nixos.hostname;
   self = config.prefs.nixos.self;
+  # This host's stable IPv6 address, once hosted/slaac.nix assigns it.
+  inherit (config.prefs.nixos.addresses) ula;
 
-  domain = "nas.pi";
+  domain = config.prefs.hosted.nas.domain;
   smbPort = 445;
   nfsPort = 2049;
 
@@ -19,8 +22,8 @@ let
   group = "nas";
   passwordPath = config.prefs.secrets.sambaPassword;
 
-  # The fixed uid and gid of the share's owner (see prefs.hosted.nas.id).
-  id = cfg.id;
+  # The fixed uid and gid of the share's owner.
+  inherit (globals.nas) id;
 
   # Samba allow list.
   hostsAllow = [
@@ -61,7 +64,29 @@ let
   sandbox = inputs.self.lib.sandbox.base;
 in
 {
-  config = lib.mkIf cfg.enable {
+  options.prefs.hosted.nas.domain = lib.mkOption {
+    type = lib.types.str;
+    default = "nas.${globals.tld}";
+    defaultText = lib.literalExpression ''"nas.''${globals.tld}"'';
+    description = "Name the file share is served under.";
+  };
+
+  options.prefs.hosted.nas.path = lib.mkOption {
+    type = lib.types.path;
+    default = "/srv/nas";
+    example = "/mnt/nas";
+    description = ''
+      Directory exported over both protocols. There is one account and one
+      share, so everyone who can log in sees and edits the same files, all
+      of them owned by the same user, whichever protocol wrote them. The
+      default lives on the root filesystem.
+
+      When this path is also a fileSystems entry, the share only comes up
+      once that filesystem is mounted.
+    '';
+  };
+
+  config = {
     # SMB, for Windows.
     services.samba = {
       enable = true;
@@ -114,10 +139,10 @@ in
             "::1"
             self.ip
           ]
-          # Only once services.slaac gives this host its stable ULA; the GUAs
+          # Only once hosted/slaac.nix gives this host its stable ULA; the GUAs
           # above are the only other IPv6 addresses it has, and they are the
           # ones being avoided.
-          ++ lib.optional (config.prefs.hosted.slaac.enable && self.ip6 != null) self.ip6;
+          ++ lib.optional (ula != null) ula;
           "hosts allow" = hostsAllow;
           "hosts deny" = "ALL";
 
@@ -306,8 +331,7 @@ in
         # The ULA only joins once a pinned client has an IPv6 address to come
         # from.
         host = builtins.concatStringsSep "," (
-          [ self.ip ]
-          ++ lib.optional (nfsAddrs6 != [ ] && config.prefs.hosted.slaac.enable && self.ip6 != null) self.ip6
+          [ self.ip ] ++ lib.optional (nfsAddrs6 != [ ] && ula != null) ula
         );
       };
     };

@@ -1,13 +1,12 @@
 {
   config,
+  globals,
   lib,
   pkgs,
   ...
 }:
 let
-  cfg = config.prefs.hosted.music;
-
-  domain = "feishin.pi";
+  domain = config.prefs.hosted.feishin.domain;
   # Identity nginx asserts towards navidrome; keep in sync with ./navidrome.nix.
   username = "music";
 
@@ -106,24 +105,19 @@ let
   };
 in
 {
+  options.prefs.hosted.feishin.domain = lib.mkOption {
+    type = lib.types.str;
+    default = "feishin.${globals.tld}";
+    defaultText = lib.literalExpression ''"feishin.''${globals.tld}"'';
+    description = "Name the Feishin web player is served under.";
+  };
+
   imports = [
     ./shared/nginx.nix
     ./navidrome.nix
   ];
 
-  config = lib.mkIf cfg.feishin.enable {
-    assertions = [
-      {
-        # Guards the dependency on the navidrome instance: Feishin is only a
-        # front-end, without it there is nothing to serve.
-        assertion = cfg.enable;
-        message = ''
-          prefs.hosted.music.feishin.enable requires prefs.hosted.music.enable:
-          Feishin is only a web front-end for the navidrome instance hosted here.
-        '';
-      }
-    ];
-
+  config = {
     services.nginx = {
       enable = true;
       virtualHosts.${domain} = {

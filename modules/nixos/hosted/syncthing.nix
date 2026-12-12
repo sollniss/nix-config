@@ -1,43 +1,28 @@
 {
   config,
+  inputs,
+  options,
+  globals,
   lib,
   ...
 }:
 let
   cfg = config.prefs.hosted.sync;
-  network = config.prefs.network;
-  hostname = config.prefs.nixos.hostname;
-  syncFolders = config.prefs.sync.folders;
+  network = globals.network;
 
-  syncPort = config.prefs.sync.port; # TCP and QUIC
-  discoveryPort = config.prefs.sync.discoveryPort;
+  # Whether ./nas.nix is imported on this host: its options exist only then.
+  nasHosted = options.prefs.hosted ? nas;
 
-  nasEnabled = config.prefs.hosted.nas.enable;
-
-  peers = lib.filterAttrs (name: host: name != hostname && host.syncthingId != null) network.hosts;
-
-  # A LAN peer always answers at its static address. A VPN peer only answers
-  # at its tunnel address while its tunnel is up, and is back on the LAN under
-  # a DHCP address the rest of the time, so it needs both.
-  addressesFor =
-    host:
-    let
-      static = "tcp://${host.ip}:${toString syncPort}";
-    in
-    if host.subnet == "lan" then
-      [ static ]
-    else
-      [
-        static
-        "dynamic"
-      ];
-
-  # A folder's device list.
-  folderDevices =
-    name:
-    builtins.filter (
-      h: h != hostname && network.hosts.${h}.syncthingId != null
-    ) syncFolders.${name}.hosts;
+  # Devices and folders, derived from the registry like on every other
+  # participant.
+  settings = inputs.self.lib.syncthing.settings {
+    inherit globals;
+    inherit (cfg) folders;
+    self = config.networking.hostName;
+    # Only the VPN server (./wireguard.nix) can reach a VPN peer at its tunnel
+    # address.
+    dialVpnPeers = config.prefs.nixos.addresses.vpn4 != null;
+  };
 
   # Syncthing does not coordinate overlapping folders: a folder rooted inside
   # another would be scanned and synced by both, so every folder ignores the root of
@@ -52,7 +37,24 @@ let
     );
 in
 {
-  config = lib.mkIf cfg.enable {
+  # The ports, open to the known subnets only.
+  imports = [ ../services/syncthing-firewall.nix ];
+
+  options.prefs.hosted.sync.folders = lib.mkOption {
+    type = lib.types.attrsOf lib.types.path;
+    default = { };
+    example = {
+      photos = "/srv/nas/photos/phone";
+    };
+    description = ''
+      Folders this host participates in, as local paths keyed by their
+      globals.sync.folders name. This host must also be listed in the
+      folder's hosts there, or the other participants will not share
+      the folder back.
+    '';
+  };
+
+  config = {
     services.syncthing = {
       enable = true;
 
@@ -60,48 +62,20 @@ in
       # openDefaultPorts would open them to everyone.
       openDefaultPorts = false;
 
-      settings = {
-        options = {
-          # LAN and VPN only.
-          globalAnnounceEnabled = false;
-          localAnnounceEnabled = true;
-          relaysEnabled = false;
-          natEnabled = false;
-          # Don't submit any anonymous usage data.
-          urAccepted = -1;
-
-          listenAddresses = [
-            "tcp://:${toString syncPort}"
-            "quic://:${toString syncPort}"
-          ];
-          localAnnouncePort = discoveryPort;
-          localAnnounceMCAddr = "[ff12::8384]:${toString discoveryPort}";
-        };
-
-        devices = lib.mapAttrs (name: host: {
-          id = host.syncthingId;
-          addresses = addressesFor host;
-        }) peers;
-
-        folders = lib.mapAttrs (name: path: {
-          inherit path;
-          id = syncFolders.${name}.id;
-          devices = folderDevices name;
-          type =
-            if lib.elem hostname syncFolders.${name}.untrusted then
-              "receiveencrypted"
-            else if lib.elem hostname syncFolders.${name}.receiveOnly then
-              "receiveonly"
-            else
-              "sendreceive";
-          ignorePatterns = nestedIgnores path;
-          # Don't sync modes in either direction.
-          ignorePerms = true;
-        }) cfg.folders;
+      settings = settings // {
+        folders = lib.mapAttrs (
+          name: folder:
+          folder
+          // {
+            ignorePatterns = nestedIgnores folder.path;
+            # Don't sync modes in either direction.
+            ignorePerms = true;
+          }
+        ) settings.folders;
       };
     }
     # Run as the share's owner when the NAS lives on this host.
-    // lib.optionalAttrs nasEnabled {
+    // lib.optionalAttrs nasHosted {
       user = "nas";
       group = "nas";
     };
@@ -187,15 +161,6 @@ in
       SystemCallArchitectures = "native";
       SystemCallFilter = [ "@system-service" ];
       SystemCallErrorNumber = "EPERM";
-    };
-
-    # Sync traffic and discovery from the known subnets only.
-    prefs.hosted.subnetOnlyPorts = {
-      tcp = [ syncPort ];
-      udp = [
-        syncPort
-        discoveryPort
-      ];
     };
   };
 }

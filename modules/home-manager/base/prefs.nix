@@ -6,17 +6,21 @@
 }:
 let
   hasOsPrefs = osConfig != null && osConfig ? prefs;
-  # Drop NixOS-only namespaces: `network` and `sync` are readOnly constants
-  # both sides already get from the shared module, and `nixos.*`/`hosted.*`
-  # aren't declared in HM (see modules/prefs/default.nix).
+  # Under NixOS, home-manager takes its prefs from the host: exactly the
+  # options modules/prefs/common.nix declares. The rest of the host's prefs
+  # (nixos.*, hosted.*) does not exist on this side.
+  #
+  # The mkIf below does not make this conditional redundant: the module system
+  # still evaluates the value under a false mkIf to learn which options it
+  # names, and standalone there is no osConfig to read.
   inheritedPrefs =
     if hasOsPrefs then
-      removeAttrs osConfig.prefs [
-        "network"
-        "sync"
-        "nixos"
-        "hosted"
-      ]
+      lib.getAttrs [
+        "user"
+        "flakePath"
+        "profile"
+        "secrets"
+      ] osConfig.prefs
     else
       { };
 in

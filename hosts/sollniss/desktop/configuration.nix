@@ -1,6 +1,7 @@
 {
   inputs,
   config,
+  globals,
   pkgs,
   ...
 }:
@@ -12,6 +13,8 @@ let
     desktops.cosmic
 
     services.docker
+    # Ports for the Syncthing peer in ./home.nix.
+    services.syncthing-firewall
 
     programs.protonvpn
   ];
@@ -52,23 +55,13 @@ in
   # /tmp in RAM.
   boot.tmp.useTmpfs = true;
 
-  # Syncthing: the sync protocol (TCP) and QUIC (UDP) on one port, local
-  # discovery on the other.
-  prefs.hosted.subnetOnlyPorts = {
-    tcp = [ config.prefs.sync.port ];
-    udp = [
-      config.prefs.sync.port
-      config.prefs.sync.discoveryPort
-    ];
-  };
-
   # NAS share on the pi, over NFSv4. NFS carries numeric ids, so the group
   # gets the gid the share is owned by there.
-  users.groups.nas.gid = config.prefs.hosted.nas.id;
+  users.groups.nas.gid = globals.nas.id;
   users.users.${config.prefs.user.name}.extraGroups = [ "nas" ];
 
   fileSystems."/mnt/nas" = {
-    device = "${config.prefs.network.hosts.raspberrypi.ip}:/srv/nas";
+    device = "${globals.network.hosts.raspberrypi.ip}:/srv/nas";
     fsType = "nfs";
     options = [
       "nfsvers=4.2"

@@ -1,6 +1,11 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  globals,
+  ...
+}:
 let
-  network = config.prefs.network;
+  network = globals.network;
   self = config.prefs.nixos.self;
   hasEntry = self != null;
 in

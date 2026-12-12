@@ -86,7 +86,7 @@ in
     # so we can blacklist them on the server.
     (
       [ "nfsv3" ]
-      ++ lib.optionals config.prefs.hosted.nas.enable [
+      ++ lib.optionals config.services.nfs.server.enable [
         "nfs"
         "nfsv4"
       ]

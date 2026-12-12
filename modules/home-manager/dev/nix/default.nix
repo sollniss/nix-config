@@ -1,5 +1,6 @@
 {
   config,
+  globals,
   osConfig ? null,
   lib,
   pkgs,
@@ -12,7 +13,7 @@ let
   # The nixosConfigurations attribute to complete against: this host's, which
   # is named after its hostname in flake.nix. Standalone HM has no osConfig
   # and falls back to the desktop.
-  host = if osConfig != null then osConfig.networking.hostName else "nixos";
+  host = if osConfig != null then osConfig.networking.hostName else globals.network.hosts.nixos.name;
   # The user's evaluated options, so modules imported per user (prefs, dev,
   # theme) complete too, not just upstream home-manager. Under NixOS they live
   # in the host's home-manager.users; standalone HM has its own configuration.

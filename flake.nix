@@ -40,7 +40,20 @@
       catppuccin,
       ...
     }@inputs:
+    let
+      # Facts shared by every configuration below (see ./globals), evaluated
+      # once and passed to all of them as the `globals` module argument.
+      globals = (nixpkgs.lib.evalModules { modules = [ ./globals ]; }).config;
+      # Each configuration is named after its host (globals/network.nix), which
+      # is how nixos-rebuild and nh find the one for the machine they run on.
+      inherit (globals.network) hosts;
+      specialArgs = {
+        inherit inputs globals;
+      };
+    in
     {
+      inherit globals;
+
       formatter = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
         system:
         with nixpkgs.legacyPackages.${system};
@@ -64,10 +77,8 @@
       );
       # sudo nixos-rebuild switch --flake .#nixos --impure
       # sudo nixos-rebuild switch --flake github:sollniss/nix-config#nixos
-      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          inherit inputs;
-        };
+      nixosConfigurations.${hosts.nixos.name} = nixpkgs.lib.nixosSystem {
+        inherit specialArgs;
         modules = [
           #./modules/prefs
           ./hosts/sollniss/desktop
@@ -76,9 +87,7 @@
       };
 
       nixosConfigurations.nixos-wsl = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          inherit inputs;
-        };
+        inherit specialArgs;
         modules = [
           ./hosts/sollniss/wsl
           #catppuccin.nixosModules.catppuccin
@@ -87,10 +96,8 @@
 
       # nixos-rebuild switch --flake .#raspberrypi --target-host root@192.168.1.101
       # nh os switch -H raspberrypi --target-host root@192.168.1.101
-      nixosConfigurations.raspberrypi = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          inherit inputs;
-        };
+      nixosConfigurations.${hosts.raspberrypi.name} = nixpkgs.lib.nixosSystem {
+        inherit specialArgs;
         modules = [
           ./hosts/raspberrypi
         ];
@@ -105,10 +112,8 @@
       # zstd -d result/sd-image/*.img.zst --stdout | sudo dd of=/dev/sda bs=4M status=progress conv=fsync
       # sudo umount /dev/sda1 /dev/sda2
       # sudo eject /dev/sda
-      nixosConfigurations.raspberrypi-sd-image = nixpkgs.lib.nixosSystem {
-        specialArgs = {
-          inherit inputs;
-        };
+      nixosConfigurations."${hosts.raspberrypi.name}-sd-image" = nixpkgs.lib.nixosSystem {
+        inherit specialArgs;
         modules = [
           ./hosts/raspberrypi
           ./hosts/raspberrypi/sd-image.nix
@@ -124,9 +129,7 @@
           config.allowUnfree = true;
           overlays = import ./overlays { inherit inputs; };
         };
-        extraSpecialArgs = {
-          inherit inputs;
-        };
+        extraSpecialArgs = specialArgs;
         modules = [
           ./hosts/sollniss/terminal
         ];

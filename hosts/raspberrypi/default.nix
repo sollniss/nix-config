@@ -9,42 +9,19 @@
   prefs = {
     nixos.hostname = "raspberrypi";
 
+    # Settings of the hosted services. Which ones run is decided by the
+    # imports in ./configuration.nix.
     hosted = {
-      ssh.enable = true;
-      vpn.enable = true;
-      dns.enable = true;
-      dhcp.enable = true;
-      slaac = {
-        enable = true;
-        sendRA = false;
-      };
-      # http://home.pi, with a link to each of the web services below.
-      landing.enable = true;
-      calendar.enable = true;
-      photos = {
-        enable = true;
-        # Read-only index over a folder on the NAS share: drop photos in over
-        # SMB/NFS and they appear in Immich, no upload needed.
-        externalLibrary = "/srv/nas/photos";
-      };
-      music = {
-        enable = true;
-        # Navidrome reads its library straight from a folder on the NAS share.
-        musicFolder = "/srv/nas/music";
-        # Second front-end over the same library, for UI comparison.
-        feishin.enable = true;
-      };
-      books = {
-        enable = true;
-        # Stump reads its library straight from a folder on the NAS share.
-        library = "/srv/nas/books";
-      };
-      nas = {
-        enable = true;
-        path = "/srv/nas";
-      };
+      slaac.sendRA = false;
+      # Read-only index over a folder on the NAS share: drop photos in over
+      # SMB/NFS and they appear in Immich, no upload needed.
+      photos.externalLibrary = "/srv/nas/photos";
+      # Navidrome reads its library straight from a folder on the NAS share.
+      music.musicFolder = "/srv/nas/music";
+      # Stump reads its library straight from a folder on the NAS share.
+      books.library = "/srv/nas/books";
+      nas.path = "/srv/nas";
       sync = {
-        enable = true;
         folders = {
           # Sync the phone's camera inbox directly onto the NAS and into immich.
           # Deletes propagate up.
@@ -56,6 +33,7 @@
           # above is nested in nas-photos and automatically excluded from it.
           nas-photos = "/srv/nas/photos";
           nas-music = "/srv/nas/music";
+          nas-books = "/srv/nas/books";
           # Nightly database dumps (postgres-dump in ./configuration.nix),
           # backed up onto the desktop.
           postgres-dumps = "/mnt/pool/sync/postgres";

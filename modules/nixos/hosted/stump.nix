@@ -6,6 +6,8 @@
 {
   inputs,
   config,
+  options,
+  globals,
   lib,
   pkgs,
   ...
@@ -13,7 +15,7 @@
 let
   cfg = config.prefs.hosted.books;
 
-  domain = "books.pi";
+  domain = config.prefs.hosted.books.domain;
   port = config.services.stump.port;
   stateDir = config.services.stump.configLocation;
 
@@ -33,9 +35,30 @@ let
   hardening = sandbox.loopback;
 in
 {
+  options.prefs.hosted.books.domain = lib.mkOption {
+    type = lib.types.str;
+    default = "books.${globals.tld}";
+    defaultText = lib.literalExpression ''"books.''${globals.tld}"'';
+    description = "Name the book server is served under.";
+  };
+
+  options.prefs.hosted.books.library = lib.mkOption {
+    type = lib.types.path;
+    example = "/srv/nas/books";
+    description = ''
+      Directory holding the books. Stump only ever reads it; files get
+      there by other means (scp, the NAS share, ...). Registered as a
+      library and scanned once on first start; later additions show up
+      after a scan from the web UI, or on their own once the library's
+      file watcher is switched on there.
+
+      Has to exist and be readable by the stump user.
+    '';
+  };
+
   imports = [ ./shared/nginx.nix ];
 
-  config = lib.mkIf cfg.enable {
+  config = {
     services.stump = {
       enable = true;
       ip = "127.0.0.1";
@@ -101,7 +124,7 @@ in
     # A library owned nas:nas (files 0660, dirs setgid 2770), as on the NAS
     # share, is readable through the group; read access is all it grants here,
     # with the filesystem read-only to Stump above.
-    users.users.stump.extraGroups = lib.optional config.prefs.hosted.nas.enable "nas";
+    users.users.stump.extraGroups = lib.optional (options.prefs.hosted ? nas) "nas";
 
     services.nginx = {
       enable = true;

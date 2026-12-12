@@ -1,5 +1,6 @@
 {
   config,
+  globals,
   lib,
   osConfig ? null,
   ...
@@ -265,8 +266,8 @@ in
           "browser.bookmarks.addedImportButton" = false;
           # enable auto scroll with middle click
           "general.autoScroll" = true;
-          # Treat *.pi as a hostname instead of a search keyword.
-          "browser.fixup.domainsuffixwhitelist.pi" = true;
+          # Treat names under the made-up TLD as hostnames, not search keywords.
+          "browser.fixup.domainsuffixwhitelist.${globals.tld}" = true;
           # new tab page
           "browser.newtabpage.activity-stream.feeds.section.highlights" = false;
           "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;

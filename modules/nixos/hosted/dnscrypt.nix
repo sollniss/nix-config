@@ -5,9 +5,8 @@
   ...
 }:
 let
-  network = config.prefs.network;
   self = config.prefs.nixos.self;
-  vpn = network.subnets.vpn;
+  addresses = config.prefs.nixos.addresses;
 
   # Names the services hosted here registered for themselves, so LAN clients and
   # WireGuard peers can reach them by name (see prefs.hosted.dns.cloaking).
@@ -16,26 +15,26 @@ let
     lib.concatStringsSep "\n" (lib.mapAttrsToList (name: addr: "${name} ${addr}") cloaking)
   );
 
-  # Derive listen addresses: loopback + host LAN IP + VPN gateway (if VPN is hosted).
+  # Derive listen addresses: loopback + host LAN IP + VPN gateway (when hosted/wireguard.nix registers one).
   listenAddrs4 = [
     "127.0.0.1"
     self.ip
   ]
-  ++ lib.optional config.prefs.hosted.vpn.enable vpn.gateway;
+  ++ lib.optional (addresses.vpn4 != null) addresses.vpn4;
 
   listenAddrs6 = [
     "::1"
   ]
   # Stable LAN ULA, so IPv6 clients pointed here (RA RDNSS / router DHCPv6) can resolve.
-  ++ lib.optional (config.prefs.hosted.slaac.enable && self.ip6 != null) self.ip6
-  ++ lib.optional (config.prefs.hosted.vpn.enable && vpn.gateway6 != null) vpn.gateway6;
+  ++ lib.optional (addresses.ula != null) addresses.ula
+  ++ lib.optional (addresses.vpn6 != null) addresses.vpn6;
 
   listenSockets =
     (map (addr: "${addr}:53") listenAddrs4) ++ (map (addr: "[${addr}]:53") listenAddrs6);
 
 in
 {
-  config = lib.mkIf config.prefs.hosted.dns.enable {
+  config = {
     services.dnscrypt-proxy = {
       enable = true;
 

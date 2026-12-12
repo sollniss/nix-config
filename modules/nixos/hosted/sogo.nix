@@ -1,14 +1,16 @@
 {
   inputs,
   config,
+  globals,
   lib,
   pkgs,
   ...
 }:
 let
-  hostname = config.prefs.nixos.hostname;
+  hostname = config.networking.hostName;
 
-  domain = "calendar.pi";
+  domain = globals.domains.calendar;
+  inherit (globals.calendar) users;
 
   # SOGo talks to PostgreSQL over the unix socket.
   db = "postgresql://sogo@%2Frun%2Fpostgresql/sogo";
@@ -20,13 +22,8 @@ let
 
   sandbox = inputs.self.lib.sandbox.base;
 
-  # Accounts, managed entirely by this config. The login form rejects
-  # empty passwords (the backend would accept them), so the password
-  # is the username — acceptable on a LAN/VPN-only service.
-  users = [
-    "d"
-    "m"
-  ];
+  # The accounts (globals.calendar.users) are managed entirely by this
+  # config, and each one's password is its username.
   uidCsv = lib.concatMapStringsSep ", " (u: "'${u}'") users;
   userRows = lib.concatMapStringsSep "\n" (u: ''
     INSERT INTO sogo_users VALUES ('${u}', '${u}', '${u}', '${u}', '${u}@localhost')
@@ -119,7 +116,7 @@ in
     ./shared/postgres.nix
   ];
 
-  config = lib.mkIf config.prefs.hosted.calendar.enable {
+  config = {
     services.sogo = {
       enable = true;
       vhostName = hostname;

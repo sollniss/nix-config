@@ -2,10 +2,14 @@
   inputs,
   pkgs,
   config,
+  globals,
   lib,
   ...
 }:
 let
+  # The SOGo account this machine logs in as.
+  calendarLogin = "d";
+
   homeManagerModules = with inputs.self.modules.homeManager; [
     base
     theme
@@ -65,7 +69,7 @@ in
   # SSH public keys.
   home.file = {
     ".ssh/github.pub".text = "${githubKey}\n";
-    ".ssh/infra.pub".text = "${config.prefs.network.hosts.nixos.userPubKey}\n";
+    ".ssh/infra.pub".text = "${globals.network.hosts.nixos.userPubKey}\n";
   };
 
   # Lets git and jj verify the commits and tags signed with the key above
@@ -134,58 +138,25 @@ in
         };
       };
     };
+  };
 
-    syncthing.settings =
-      let
-        network = config.prefs.network;
-        self = "nixos";
-        peers = lib.filterAttrs (name: host: name != self && host.syncthingId != null) network.hosts;
-        folderKeys = {
-          keepass = config.prefs.secrets.syncthingKeepass;
-          memos = config.prefs.secrets.syncthingMemos;
-        };
-        folder =
-          name:
-          let
-            f = config.prefs.sync.folders.${name};
-          in
-          {
-            id = f.id;
-            type = if lib.elem self f.receiveOnly then "receiveonly" else "sendreceive";
-            devices = map (
-              h:
-              if lib.elem h f.untrusted then
-                {
-                  name = h;
-                  encryptionPasswordFile = folderKeys.${name};
-                }
-              else
-                h
-            ) (builtins.filter (h: h != self && network.hosts.${h}.syncthingId != null) f.hosts);
-          };
-      in
-      {
-        devices = lib.mapAttrs (name: host: {
-          id = host.syncthingId;
-          # Global discovery and relays are off, so peers with a fixed LAN
-          # address get dialed statically. The phone roams and stays
-          # "dynamic" (local announcements find it on the LAN, and over the
-          # VPN it dials us).
-          addresses =
-            if host.subnet == "lan" then
-              [ "tcp://${host.ip}:${toString config.prefs.sync.port}" ]
-            else
-              [ "dynamic" ];
-        }) peers;
-        folders = {
-          "${config.home.homeDirectory}/sync/keepass" = folder "keepass";
-          "${config.home.homeDirectory}/sync/photos" = folder "photos";
-          "${config.home.homeDirectory}/sync/memos" = folder "memos";
-          "/backup/photos" = folder "nas-photos";
-          "/backup/music" = folder "nas-music";
-          "/backup/postgres" = folder "postgres-dumps";
-        };
-      };
+  # Where the Syncthing folders (globals/sync.nix) live on this machine.
+  prefs.sync = {
+    folders = {
+      keepass = "${config.home.homeDirectory}/sync/keepass";
+      photos = "${config.home.homeDirectory}/sync/photos";
+      memos = "${config.home.homeDirectory}/sync/memos";
+      # Backups of what lives on the pi.
+      nas-photos = "/backup/photos";
+      nas-music = "/backup/music";
+      nas-books = "/backup/books";
+      postgres-dumps = "/backup/postgres";
+    };
+    # The pi only stores ciphertext of these.
+    encryptionKeys = {
+      keepass = config.prefs.secrets.syncthingKeepass;
+      memos = config.prefs.secrets.syncthingMemos;
+    };
   };
 
   # User specific config for base programs.
@@ -238,14 +209,14 @@ in
         IdentityFile = "${config.home.homeDirectory}/.ssh/github.pub";
         IdentitiesOnly = true;
       };
-      "raspberrypi ${config.prefs.network.hosts.raspberrypi.ip}" = {
-        HostName = config.prefs.network.hosts.raspberrypi.ip;
+      "${globals.network.hosts.raspberrypi.name} ${globals.network.hosts.raspberrypi.ip}" = {
+        HostName = globals.network.hosts.raspberrypi.ip;
         User = "root";
         IdentityFile = "${config.home.homeDirectory}/.ssh/infra.pub";
         IdentitiesOnly = true;
       };
-      "router ${config.prefs.network.subnets.lan.gateway}" = {
-        HostName = config.prefs.network.subnets.lan.gateway;
+      "router ${globals.network.subnets.lan.gateway}" = {
+        HostName = globals.network.subnets.lan.gateway;
         User = "root";
         IdentityFile = "${config.home.homeDirectory}/.ssh/infra.pub";
         IdentitiesOnly = true;
@@ -254,33 +225,21 @@ in
     };
   };
 
-  # The calendar on the pi (SOGo, modules/nixos/services/sogo.nix), over
-  # CalDAV; its tasks live in the same collection. Thunderbird asks for the
-  # account's password on first sync and keeps it from then on.
-  accounts.calendar.accounts.Personal = {
-    primary = true;
+  # The calendars on the pi.
+  # SOGo grants every authenticated user the viewer roles on the others'
+  # calendars
+  accounts.calendar.accounts = lib.genAttrs globals.calendar.users (owner: {
+    primary = owner == calendarLogin;
     remote = {
       type = "caldav";
-      url = "http://calendar.pi/SOGo/dav/d/Calendar/personal/";
-      userName = "d";
-    };
-    thunderbird.enable = true;
-  };
-  # The other account's calendar, still logged in as "d": SOGo grants every
-  # authenticated user the viewer roles on it (SOGoCalendarDefaultRoles), so it
-  # is readable but not writable. One login also avoids Thunderbird having to
-  # hold two sets of credentials for the same server.
-  accounts.calendar.accounts.M = {
-    remote = {
-      type = "caldav";
-      url = "http://calendar.pi/SOGo/dav/m/Calendar/personal/";
-      userName = "d";
+      url = "http://${globals.domains.calendar}/SOGo/dav/${owner}/Calendar/personal/";
+      userName = calendarLogin;
     };
     thunderbird = {
       enable = true;
-      readOnly = true;
+      readOnly = owner != calendarLogin;
     };
-  };
+  });
 
   accounts.email.accounts = {
     "${config.prefs.user.email}" = {

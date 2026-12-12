@@ -3,7 +3,7 @@ let
   self = config.prefs.nixos.self;
 in
 {
-  config = lib.mkIf config.prefs.hosted.ssh.enable {
+  config = {
     services.openssh = {
       enable = true;
       openFirewall = false; # We manage the firewall rules ourselves below.

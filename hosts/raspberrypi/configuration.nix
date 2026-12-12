@@ -2,6 +2,7 @@
   inputs,
   pkgs,
   config,
+  globals,
   lib,
   ...
 }:
@@ -9,18 +10,19 @@ let
   nixosModules = with inputs.self.modules.nixos; [
     core
     base
-    services.ssh
-    services.dnscrypt
-    services.dhcp
-    services.slaac
-    services.wireguard
-    services.sogo
-    services.immich
-    services.navidrome
-    services.stump
-    services.feishin
-    services.nas
-    services.syncthing
+    hosted.ssh
+    hosted.dnscrypt
+    hosted.dhcp
+    hosted.slaac
+    hosted.wireguard
+    hosted.sogo
+    hosted.immich
+    hosted.navidrome
+    hosted.stump
+    hosted.feishin
+    hosted.nas
+    hosted.syncthing
+    hosted.landing
   ];
 
   sandbox = inputs.self.lib.sandbox.base;
@@ -269,7 +271,7 @@ in
   users.users.root = {
     hashedPassword = "!"; # Lock account.
     openssh.authorizedKeys.keys = [
-      config.prefs.network.hosts.nixos.userPubKey
+      globals.network.hosts.nixos.userPubKey
     ];
   };
 

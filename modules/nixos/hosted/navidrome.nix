@@ -1,13 +1,15 @@
 {
   inputs,
   config,
+  options,
+  globals,
   lib,
   ...
 }:
 let
   cfg = config.prefs.hosted.music;
 
-  domain = "music.pi";
+  domain = config.prefs.hosted.music.domain;
   username = "music";
 
   # Host-side socket path. The nixpkgs module chroots navidrome into its
@@ -21,9 +23,30 @@ let
   artistImageFolder = "${cfg.musicFolder}/.artist-images";
 in
 {
+  options.prefs.hosted.music.domain = lib.mkOption {
+    type = lib.types.str;
+    default = "music.${globals.tld}";
+    defaultText = lib.literalExpression ''"music.''${globals.tld}"'';
+    description = "Name the music server is served under.";
+  };
+
+  options.prefs.hosted.music.musicFolder = lib.mkOption {
+    type = lib.types.path;
+    default = "/var/lib/navidrome/music";
+    example = "/mnt/music";
+    description = ''
+      Directory holding the music library. Navidrome only ever reads it;
+      files get there by other means (scp, the NAS share, ...).
+
+      Created owned by navidrome with mode 700 when missing; a directory
+      that already exists keeps its ownership and mode, and then merely
+      has to be readable by the navidrome user.
+    '';
+  };
+
   imports = [ ./shared/nginx.nix ];
 
-  config = lib.mkIf cfg.enable {
+  config = {
     # Navidrome has no declarative users. Instead of registering an account
     # over the API, nginx asserts the identity on every request via the
     # Remote-User header; navidrome auto-creates that account on first
@@ -97,7 +120,7 @@ in
 
     # A library on the NAS share is owned nas:nas (files 0660, dirs setgid
     # 2770); the group grants the read access navidrome needs, and nothing more.
-    users.users.navidrome.extraGroups = lib.optional config.prefs.hosted.nas.enable "nas";
+    users.users.navidrome.extraGroups = lib.optional (options.prefs.hosted ? nas) "nas";
 
     services.nginx = {
       enable = true;

@@ -1,6 +1,8 @@
 {
   inputs,
   config,
+  options,
+  globals,
   lib,
   pkgs,
   ...
@@ -8,7 +10,7 @@
 let
   cfg = config.prefs.hosted.photos;
 
-  domain = "photos.pi";
+  domain = config.prefs.hosted.photos.domain;
   port = 2283;
   account = {
     email = "photos@localhost";
@@ -27,6 +29,38 @@ let
   hardening = sandbox.loopback;
 in
 {
+  options.prefs.hosted.photos.domain = lib.mkOption {
+    type = lib.types.str;
+    default = "photos.${globals.tld}";
+    defaultText = lib.literalExpression ''"photos.''${globals.tld}"'';
+    description = "Name the photo library is served under.";
+  };
+
+  options.prefs.hosted.photos.mediaLocation = lib.mkOption {
+    type = lib.types.path;
+    default = "/var/lib/immich";
+    example = "/mnt/photos";
+    description = ''
+      Directory holding the Immich library (originals, thumbnails, database
+      backups).
+    '';
+  };
+
+  options.prefs.hosted.photos.externalLibrary = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default = null;
+    example = "/srv/nas/photos";
+    description = ''
+      Path to a directory of photos and videos managed outside Immich.
+      When set, Immich indexes it as a read-only external library: files
+      added to it (for example over the NAS share) show up in the timeline,
+      and Immich never moves or edits the originals. Immich still keeps its
+      own mediaLocation for the thumbnails and transcodes it derives.
+
+      The Immich service user must be able to read this path.
+    '';
+  };
+
   imports = [
     ./shared/nginx.nix
     # The database and its vector extensions are set up by the upstream
@@ -36,7 +70,7 @@ in
     ./shared/secrets.nix
   ];
 
-  config = lib.mkIf cfg.enable {
+  config = {
     services.immich = {
       enable = true;
 
@@ -92,8 +126,9 @@ in
     # assets to an XMP sidecar written next to the original. The NAS pool is
     # owned by nas:nas (mode 2770), so the immich user needs the nas group to
     # create those sidecars; without it, edits silently revert.
-    users.users.${config.services.immich.user}.extraGroups =
-      lib.optional config.prefs.hosted.nas.enable "nas";
+    users.users.${config.services.immich.user}.extraGroups = lib.optional (
+      options.prefs.hosted ? nas
+    ) "nas";
 
     # Like Postgres (./shared/postgres.nix), Immich's Redis needs no network stack as
     # long as it is on its unix socket (the upstream default, which also sets

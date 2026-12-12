@@ -1,9 +1,14 @@
 # Apply prefs.hosted.subnetOnlyPorts.
 # Imported by every service module that declares ports there.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  globals,
+  ...
+}:
 let
   cfg = config.prefs.hosted.subnetOnlyPorts;
-  network = config.prefs.network;
+  network = globals.network;
 
   cidrs4 = network.cidrs4;
   cidrs6 = [ "fe80::/10" ] ++ network.cidrs6;

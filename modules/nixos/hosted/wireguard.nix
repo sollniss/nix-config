@@ -2,6 +2,7 @@
   inputs,
   lib,
   config,
+  globals,
   pkgs,
   ...
 }:
@@ -9,7 +10,7 @@ let
   port = 443; # Pretend to be QUIC to bypass strict firewalls.
   iface = "wg0";
   keyPath = config.prefs.secrets.wireguardPrivateKey;
-  network = config.prefs.network;
+  network = globals.network;
   vpn = network.subnets.vpn;
 
   self = config.prefs.nixos.self;
@@ -37,7 +38,13 @@ in
   # Creates the directory the key is generated into.
   imports = [ ./shared/secrets.nix ];
 
-  config = lib.mkIf config.prefs.hosted.vpn.enable {
+  config = {
+    # Let the services on this host know they can bind the tunnel addresses.
+    prefs.nixos.addresses = {
+      vpn4 = vpn.gateway;
+      vpn6 = vpn.gateway6;
+    };
+
     # Ensure WireGuard private key exists before networkd starts.
     # The key must be readable by the systemd-network user.
     systemd.services.wireguard-key-generate = {

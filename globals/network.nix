@@ -11,7 +11,7 @@
       gateway = "192.168.1.1";
       # Self-assigned ULA (RFC 4193), independent of the ISP's rotating
       # delegation. Announced on-link by the pi's Router Advertisements
-      # (services.slaac) so IPv6 clients have a stable address to reach the
+      # (hosted/slaac.nix) so IPv6 clients have a stable address to reach the
       # pi's resolver at. The ISP GUA prefix stays owned by the real router.
       cidr6 = "fdca:6321:8b7e::/64";
       prefixLength6 = 64;
@@ -47,7 +47,7 @@
       # across ISP prefix rotations, which a GUA is not - hence a ULA.
       #
       # The router has to advertise it; the pi cannot reach every client by
-      # itself. RA RDNSS from the pi (services.slaac sendRA) only reaches
+      # itself. RA RDNSS from the pi (hosted/slaac.nix, sendRA) only reaches
       # clients that honour RDNSS, never DHCPv6-only ones. OpenWrt's odhcpd
       # covers both from a single `list dns` entry, so sendRA is off there.
       #

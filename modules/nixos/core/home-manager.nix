@@ -1,5 +1,6 @@
 {
   inputs,
+  globals,
   config,
   lib,
   pkgs,
@@ -30,7 +31,7 @@
 
       home-manager = {
         extraSpecialArgs = {
-          inherit inputs;
+          inherit inputs globals;
         };
         useGlobalPkgs = true;
         useUserPackages = true;

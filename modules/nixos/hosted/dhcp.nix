@@ -1,16 +1,17 @@
 {
   config,
+  globals,
   lib,
   ...
 }:
 let
-  network = config.prefs.network;
+  network = globals.network;
   self = config.prefs.nixos.self;
   iface = config.prefs.nixos.interface;
   lan = network.subnets.${self.subnet};
 in
 {
-  config = lib.mkIf config.prefs.hosted.dhcp.enable {
+  config = {
     systemd.network.networks."10-${self.subnet}" = {
       networkConfig.DHCPServer = true;
       dhcpServerConfig = {

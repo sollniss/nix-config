@@ -1,6 +1,11 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  globals,
+  ...
+}:
 let
-  network = config.prefs.network;
+  network = globals.network;
   hostname = config.prefs.nixos.hostname;
   self = config.prefs.nixos.self;
   hasHost = self != null;
@@ -26,9 +31,9 @@ in
 
       # Verify each deploy target's host identity, so pushing the closure
       # over SSH needs no interactive known_hosts prompt.
-      programs.ssh.knownHosts = lib.mapAttrs (name: h: {
+      programs.ssh.knownHosts = lib.mapAttrs (_: h: {
         hostNames = [
-          name
+          h.name
           h.ip
         ];
         publicKey = h.hostPubKey;
