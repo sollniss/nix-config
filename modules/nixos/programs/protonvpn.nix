@@ -4,9 +4,6 @@
     proton-vpn
   ];
 
-  # ProtonVPN's OpenVPN backend requires the NM OpenVPN plugin.
-  networking.networkmanager.plugins = with pkgs; [ networkmanager-openvpn ];
-
   # Full-tunnel VPN can trip reverse path filtering. Loose mode still
   # provides anti-spoofing protection but allows packets with any valid
   # return route.

@@ -12,6 +12,7 @@ let
     base
     hosted.ssh
     hosted.dnscrypt
+    hosted.dynv6
     hosted.dhcp
     hosted.slaac
     hosted.wireguard
@@ -41,74 +42,6 @@ in
   #  libraspberrypi
   #  raspberrypi-eeprom
   #];
-
-  # Get exactly one global IPv6 address (EUI-64).
-  networking.tempAddresses = "disabled";
-  systemd.network.networks."10-lan" = {
-    networkConfig.IPv6PrivacyExtensions = "no";
-    ipv6AcceptRAConfig.DHCPv6Client = "no";
-  };
-
-  services.ddclient = {
-    enable = true;
-    protocol = "dyndns2";
-    username = "none";
-    server = "dynv6.com";
-    passwordFile = config.prefs.secrets.ddclientPassword;
-    domains = [
-      "c423m89n.76bnh564543.dynv6.net"
-    ];
-    usev4 = "";
-    usev6 = "ifv6, ifv6=${config.prefs.nixos.interface}";
-
-  };
-  systemd.services.ddclient = {
-    after = [
-      "network-online.target"
-      # ddclient runs under DynamicUser, so its user is only resolvable via NSS
-      # while nsncd is up. Without this, a switch that restarts nsncd can start
-      # ddclient in the window where lookups fail.
-      "nscd.service"
-    ];
-    wants = [ "network-online.target" ];
-    # Upstream only sets DynamicUser (which already implies a read-only
-    # system, no setuid and no new privileges). ddclient talks to the internet
-    # and holds the dynv6 secret, so put it in the shared sandbox too, with the
-    # network it needs. AF_NETLINK is how `ip` reads the interface's address
-    # for usev6.
-    #
-    # The "!" ExecStartPre steps (upstream's prestart, and the wait below) run
-    # as root but stay inside this sandbox: "!" only drops User=, unlike "+".
-    # The prestart copies the config into the dynamic user's 0700
-    # /run/ddclient, chowns it over and splices the secret in, so the bounding
-    # set keeps exactly that, and the syscall filter takes @chown back.
-    # ddclient itself runs as the unprivileged dynamic user under
-    # NoNewPrivileges, so it can never hold any of these.
-    serviceConfig = sandbox // {
-      # Wait for a routable ipv6 address.
-      ExecStartPre = [
-        (lib.concatStringsSep " " [
-          "!-${config.systemd.package}/lib/systemd/systemd-networkd-wait-online"
-          "--ipv6"
-          "--interface=${config.prefs.nixos.interface}:routable"
-          "--timeout=60"
-        ])
-      ];
-
-      CapabilityBoundingSet = [
-        "CAP_CHOWN"
-        "CAP_DAC_OVERRIDE"
-        "CAP_FOWNER"
-      ];
-      RestrictAddressFamilies = [
-        "AF_INET"
-        "AF_INET6"
-        "AF_NETLINK"
-        "AF_UNIX"
-      ];
-      SystemCallFilter = sandbox.SystemCallFilter ++ [ "@chown" ];
-    };
-  };
 
   # Daily read-only snapshots of the NAS pool: 14 dailies plus 4 weeklies.
   # A deletion on the share - a client over SMB, Immich emptying its trash -

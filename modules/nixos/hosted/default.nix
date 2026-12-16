@@ -11,6 +11,7 @@
 {
   dhcp = ./dhcp.nix;
   dnscrypt = ./dnscrypt.nix;
+  dynv6 = ./dynv6.nix;
   feishin = ./feishin.nix;
   immich = ./immich.nix;
   landing = ./landing.nix;
