@@ -13,7 +13,6 @@
     # imports in ./configuration.nix.
     hosted = {
       slaac.sendRA = false;
-      dynv6.zone = "c423m89n.76bnh564543.dynv6.net";
       # Read-only index over a folder on the NAS share: drop photos in over
       # SMB/NFS and they appear in Immich, no upload needed.
       photos.externalLibrary = "/srv/nas/photos";
@@ -43,7 +42,9 @@
     };
 
     secrets = {
-      # The zone's HTTP token, from https://dynv6.com/keys#token.
+      # The zone name and its HTTP token, from https://dynv6.com/keys#token.
+      # install -Dm0400 -o root -g root /dev/stdin /var/lib/secrets/dynv6-zone
+      dynv6Zone = "/var/lib/secrets/dynv6-zone";
       dynv6Token = "/var/lib/secrets/dynv6-token";
       # install -Dm0400 -o root -g root /dev/stdin /var/lib/secrets/samba-password
       sambaPassword = "/var/lib/secrets/samba-password";

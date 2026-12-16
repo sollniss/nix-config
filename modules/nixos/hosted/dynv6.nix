@@ -12,18 +12,11 @@
   ...
 }:
 let
-  cfg = config.prefs.hosted.dynv6;
   self = config.prefs.nixos.self;
   iface = config.prefs.nixos.interface;
   sandbox = inputs.self.lib.sandbox.base;
 in
 {
-  options.prefs.hosted.dynv6.zone = lib.mkOption {
-    type = lib.types.str;
-    example = "example.dynv6.net";
-    description = "The dynv6 zone whose AAAA record points at this host.";
-  };
-
   config = {
     # Get exactly one global IPv6 address (EUI-64), so the one published is
     # stable. With temporary addresses around, the kernel would prefer them as
@@ -36,8 +29,14 @@ in
 
     systemd.services.dynv6 = {
       description = "Publish this host's IPv6 address on dynv6";
-      after = [ "network-online.target" ];
-      wants = [ "network-online.target" ];
+      after = [
+        "network-online.target"
+        "nss-lookup.target"
+      ];
+      wants = [
+        "network-online.target"
+        "nss-lookup.target"
+      ];
       path = with pkgs; [
         coreutils
         curl
@@ -49,7 +48,10 @@ in
         Type = "oneshot";
         DynamicUser = true;
         StateDirectory = "dynv6";
-        LoadCredential = "token:${config.prefs.secrets.dynv6Token}";
+        LoadCredential = [
+          "token:${config.prefs.secrets.dynv6Token}"
+          "zone:${config.prefs.secrets.dynv6Zone}"
+        ];
         # AF_NETLINK for the route lookup, AF_INET for the local DNS resolver.
         RestrictAddressFamilies = [
           "AF_INET"
@@ -60,7 +62,6 @@ in
       };
       script = ''
         set -euo pipefail
-        zone=${lib.escapeShellArg cfg.zone}
         cache="$STATE_DIRECTORY/address"
 
         # The source address the kernel picks for the internet on the LAN
@@ -75,11 +76,12 @@ in
           exit 0
         fi
 
-        # The token goes in through curl's config on stdin, so it never shows
-        # up in a command line.
+        # The zone and token go in through curl's config on stdin, so neither
+        # shows up in the unit, the nix store, or a command line.
+        read -r zone < "$CREDENTIALS_DIRECTORY/zone"
         read -r token < "$CREDENTIALS_DIRECTORY/token"
         printf 'url = "https://dynv6.com/api/update?zone=%s&ipv6=%s&token=%s"\n' "$zone" "$addr" "$token" |
-          curl --config - --fail-with-body --silent --show-error --max-time 30 --retry 3
+          curl --config - --fail-with-body --silent --show-error --max-time 30 --retry 5
 
         echo
         printf '%s\n' "$addr" > "$cache"
