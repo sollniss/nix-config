@@ -28,6 +28,15 @@
     helix = {
       url = "github:helix-editor/helix";
     };
+    # Testing the ANSI pager PR (`ms --pager`):
+    # https://github.com/mitos-editor/mitos/pull/1227
+    # No binary cache exists, so it always compiles locally; following our
+    # nixpkgs at least avoids pulling a second nixpkgs. Switch to nixpkgs'
+    # mitos once it's packaged and includes the pager.
+    mitos = {
+      url = "github:mitos-editor/mitos/feat/ansi-pager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     #zed-editor = {
     #  url = "github:zed-industries/zed?ref=nightly";
     #};

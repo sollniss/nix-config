@@ -1,0 +1,15 @@
+Align the start position to the bottom of the view in pager mode, like a
+terminal's scrollback (the prompt sits on the last row), instead of centering
+it, which leaves half a screen of empty space below the last line.
+
+--- a/crates/term/src/application/startup.rs
++++ b/crates/term/src/application/startup.rs
+@@ -304,7 +304,7 @@
+                     let (view, doc) = current!(editor);
+                     let position = pos_at_coords(doc.text().slice(..), args.stdin_position, true);
+                     doc.set_selection(view.id, Selection::point(position));
+-                    align_view(doc, view, Align::Center);
++                    align_view(doc, view, if args.pager { Align::Bottom } else { Align::Center });
+                 }
+                 Err(error) if args.pager => return Err(error),
+                 Err(_) => {

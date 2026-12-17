@@ -112,6 +112,27 @@
         "type": "github"
       }
     },
+    "mitos": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794855468,
+        "narHash": "sha256-eLSkFMr6/Gl2Zi6jb7T8nOJDR1Hsq1Ai9rrW9IwoXR8=",
+        "owner": "mitos-editor",
+        "repo": "mitos",
+        "rev": "6df6667848d4f94f821d2bcb864e772c1f61858d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mitos-editor",
+        "ref": "feat/ansi-pager",
+        "repo": "mitos",
+        "type": "github"
+      }
+    },
     "nixos-wsl": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -199,6 +220,7 @@
         "cosmic-secret-unlock": "cosmic-secret-unlock",
         "helix": "helix",
         "home-manager": "home-manager",
+        "mitos": "mitos",
         "nixos-wsl": "nixos-wsl",
         "nixpkgs": "nixpkgs_4"
       }

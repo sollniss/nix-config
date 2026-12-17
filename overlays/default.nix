@@ -8,4 +8,13 @@
   (final: prev: {
     helix = inputs.helix.packages.${prev.stdenv.hostPlatform.system}.default;
   })
+
+  # pkgs.mitos from the ANSI pager PR branch (see flake.nix); compiles locally.
+  # Patched so `ms --pager +` shows the last line at the bottom of the view
+  # (like the terminal's scrollback) instead of centering it.
+  (final: prev: {
+    mitos = inputs.mitos.packages.${prev.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./mitos-pager-align-bottom.patch ];
+    });
+  })
 ]

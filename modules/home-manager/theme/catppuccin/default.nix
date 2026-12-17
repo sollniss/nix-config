@@ -61,6 +61,16 @@ in
     };
     #}
 
+    # Fish: use the terminal's default foreground instead of catppuccin's
+    # explicit text color (identical in the catppuccin terminal schemes).
+    # Fish clears lines with `ESC[K`/`ESC[J` while this color is active,
+    # and WezTerm keeps it on the erased cells, so its scrollback export
+    # padded command lines with colored spaces up to the window width.
+    # mkAfter: must run after catppuccin's `fish_config theme choose`.
+    programs.fish.interactiveShellInit = lib.mkAfter ''
+      set -g fish_color_normal normal
+    '';
+
     # GTK
     gtk = {
       enable = config.prefs.profile.graphical.enable;
