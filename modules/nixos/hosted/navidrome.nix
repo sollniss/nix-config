@@ -75,6 +75,13 @@ in
         ArtistImageFolder = artistImageFolder;
         ArtistArtPriority = "artist.*, album/artist.*, image-folder";
 
+        # Album play count = sum of track plays / track count.
+        AlbumPlayCountMode = "normalized";
+        # Don't append the subtitle tag to track titles in Subsonic clients.
+        Subsonic.AppendSubtitle = false;
+        # Single-user setup, sharing links are pointless.
+        EnableSharing = false;
+
         # Disable stuff that accesses the internet.
         EnableExternalServices = false;
         EnableInsightsCollector = false;

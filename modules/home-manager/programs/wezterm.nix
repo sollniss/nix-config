@@ -15,7 +15,8 @@
         config.front_end = "WebGpu"
         config.window_close_confirmation = 'NeverPrompt'
         config.use_ime = true
-        config.enable_kitty_keyboard = true
+        -- Breaks arrow keys in bash.
+        -- config.enable_kitty_keyboard = true
         return config
       '')
     ];
