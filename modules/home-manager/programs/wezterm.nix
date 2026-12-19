@@ -68,6 +68,32 @@ in
           end) },
         }
       ''
+      # tmux-style pane management behind a Ctrl+A leader. Movement uses the
+      # same h/j/k/l as Helix's `Ctrl-w h/j/k/l`.
+      ''
+        config.leader = { key = 'a', mods = 'CTRL', timeout_milliseconds = 1000 }
+        -- Each key works with or without Ctrl still held (like Helix's
+        -- `Ctrl-w v` / `Ctrl-w Ctrl-v`), so it's bound as LEADER and LEADER|CTRL.
+        for _, k in ipairs {
+          -- The symbol is the divider: `\` (or `|`) side by side, `-` stacked.
+          { key = '\\', action = wezterm.action.SplitHorizontal { domain = 'CurrentPaneDomain' } },
+          { key = '|', shift = true, action = wezterm.action.SplitHorizontal { domain = 'CurrentPaneDomain' } },
+          { key = '-', action = wezterm.action.SplitVertical { domain = 'CurrentPaneDomain' } },
+          { key = 'h', action = wezterm.action.ActivatePaneDirection 'Left' },
+          { key = 'j', action = wezterm.action.ActivatePaneDirection 'Down' },
+          { key = 'k', action = wezterm.action.ActivatePaneDirection 'Up' },
+          { key = 'l', action = wezterm.action.ActivatePaneDirection 'Right' },
+          { key = 'z', action = wezterm.action.TogglePaneZoomState },
+          { key = 'x', action = wezterm.action.CloseCurrentPane { confirm = false } },
+        } do
+          local shift = k.shift and '|SHIFT' or '''
+          table.insert(config.keys, { key = k.key, mods = 'LEADER' .. shift, action = k.action })
+          table.insert(config.keys, { key = k.key, mods = 'LEADER|CTRL' .. shift, action = k.action })
+        end
+        -- Exception: Ctrl+A twice sends a real Ctrl+A (increment number in
+        -- Helix and fish-helix normal mode).
+        table.insert(config.keys, { key = 'a', mods = 'LEADER|CTRL', action = wezterm.action.SendKey { key = 'a', mods = 'CTRL' } })
+      ''
       (lib.mkAfter ''
         config.initial_cols = 120
         config.initial_rows = 28
