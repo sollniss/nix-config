@@ -74,9 +74,14 @@ in
       "nosuid"
       "nodev"
       "noexec"
-      # List it in the file manager sidebar.
-      "x-gvfs-show"
-      "x-gvfs-name=NAS"
+      # COSMIC Files can't mount the gvfs volume while only
+      # the autofs trigger is there, and it shows a remote
+      # mount by its file:// URI.
+      # The sidebar gets a plain
+      # path favorite in ./home.nix instead, and opening
+      # that triggers the automount.
+      # "x-gvfs-show"
+      # "x-gvfs-name=NAS"
     ];
   };
 
