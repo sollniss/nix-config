@@ -1,6 +1,6 @@
 # Encrypted data volumes
 {
-  lib,
+  config,
   pkgs,
   ...
 }:
@@ -9,6 +9,8 @@ let
   backupUuid = "7394c1e5-feea-4651-a40f-925e4d62b67d";
   # blkid -s UUID -o value /dev/nvme0n1p5
   vaultUuid = "27d3a3f7-df87-4c2a-9ba4-fdbc5a8a7533";
+  # The btrfs inside it, while open: blkid -s UUID -o value /dev/mapper/vault
+  vaultFsUuid = "871755ed-a71c-47ba-8d97-2216a123604e";
 
   backupKeyFile = "/var/lib/secrets/luks-backup.key";
 
@@ -23,7 +25,8 @@ let
   vault = pkgs.writeShellApplication {
     name = "vault";
     runtimeInputs = with pkgs; [
-      cryptsetup
+      coreutils
+      udisks
       util-linux
     ];
     text = ''
@@ -33,28 +36,20 @@ let
 
       cmd="''${1-status}"
 
-      # Only open and close touch dm-crypt and the mount table. status is two
-      # stat calls against a 0555 mountpoint and world-readable /dev/mapper, so
-      # asking after the vault should not cost a password prompt. Both halves
-      # of a real operation are elevated together, up front, rather than
-      # unlocking and then failing to mount.
-      case "$cmd" in
-        open | close)
-          if [ "$(id -u)" -ne 0 ]; then
-            exec sudo -- "$0" "$@"
-          fi
-          ;;
-      esac
-
+      # Runs as the user. udisksd does the unlocking and mounting, behind the
+      # polkit rule below, so this goes the same way as the file manager: same
+      # mapper name (from crypttab), same mount point and options (from fstab),
+      # and udisks knows who opened it. status is two stat calls against a
+      # 0555 mountpoint and world-readable /dev/mapper, so it needs nothing.
       case "$cmd" in
         open)
-          [ -e "$mapper" ] || cryptsetup open --allow-discards "$dev" vault
-          mountpoint -q "$mount" || mount -o ${lib.concatStringsSep "," btrfsOpts} "$mapper" "$mount"
+          [ -e "$mapper" ] || udisksctl unlock -b "$dev" >/dev/null
+          mountpoint -q "$mount" || udisksctl mount -b "$mapper" >/dev/null
           echo "vault: open at $mount"
           ;;
         close)
-          ! mountpoint -q "$mount" || umount "$mount"
-          [ ! -e "$mapper" ] || cryptsetup close vault
+          ! mountpoint -q "$mount" || udisksctl unmount -b "$mapper" >/dev/null
+          [ ! -e "$mapper" ] || udisksctl lock -b "$dev" >/dev/null
           echo "vault: locked"
           ;;
         status)
@@ -105,7 +100,7 @@ in
   # vault while it is open (gvfs hides mounts outside /media, /run/media and
   # $HOME unless fstab says x-gvfs-show), and so udisks mounts it at /vault
   # rather than /run/media. x-udisks-auth lets udisks mount a non-`user` fstab
-  # entry after an admin prompt, the same bar as sudo in the vault script.
+  # entry after an admin prompt (skipped for the vault by the rule below).
   fileSystems.${vaultMount} = {
     device = "/dev/mapper/vault";
     fsType = "btrfs";
@@ -117,6 +112,36 @@ in
       "x-udisks-auth"
     ];
   };
+
+  # Opening the vault from the file manager or the vault script (both go
+  # through udisks) otherwise needs the admin password
+  # twice on top of the LUKS passphrase: udisks treats a crypttab device as a
+  # system device (encrypted-unlock-system), and mounting the x-udisks-auth
+  # fstab entry is a separate action (filesystem-fstab). polkit keeps an auth
+  # per action, so one prompt doesn't cover the other. The passphrase is what
+  # guards the data, so let the local, active user skip both. Both are pinned
+  # to the vault's UUIDs: udisks also checks filesystem-fstab when unmounting
+  # any non-`user` fstab entry, not only x-udisks-auth ones. UUIDs can be
+  # forged, so the unlock is also pinned to a non-removable drive: a USB stick
+  # carrying a LUKS header with the vault's UUID still gets the admin prompt.
+  # Once that unlock is pinned, the fstab check needs no drive pin of its own.
+  security.polkit.extraConfig = ''
+    polkit.addRule(function (action, subject) {
+      if (subject.user !== "${config.prefs.user.name}" || !subject.local || !subject.active) {
+        return polkit.Result.NOT_HANDLED;
+      }
+      if (action.id === "org.freedesktop.udisks2.encrypted-unlock-system" &&
+          action.lookup("id.uuid") === "${vaultUuid}" &&
+          action.lookup("drive.removable") === "false") {
+        return polkit.Result.YES;
+      }
+      if (action.id === "org.freedesktop.udisks2.filesystem-fstab" &&
+          action.lookup("id.uuid") === "${vaultFsUuid}") {
+        return polkit.Result.YES;
+      }
+      return polkit.Result.NOT_HANDLED;
+    });
+  '';
 
   # /vault is never mounted at boot, make it unwritable.
   systemd.tmpfiles.rules = [
