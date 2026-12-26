@@ -86,9 +86,14 @@ in
       # Disable face detection and smart (CLIP) search.
       machine-learning.enable = false;
 
-      # Declaring settings makes Immich read them from a config file, which also
-      # makes the corresponding admin page in the web UI read-only. Drop this
-      # block to hand those settings back to the web UI.
+      # Immich layers its config as defaults < database (the admin web UI) <
+      # this file < IMMICH_CONFIG_* env vars. Each field set here is locked in
+      # the UI; every other field stays editable there and lives in the
+      # database. Drop a field to hand it back to the UI.
+      #
+      # (services.immich.ignoreDBConfig would drop the database layer, but
+      # Immich 4.0.1 does not know the variable it sets yet and only logs a
+      # warning, so it is left off.)
       settings = {
         machineLearning.enabled = false;
 
@@ -108,15 +113,15 @@ in
         library = {
           # Rescan the external library every 15 minutes so files added to it
           # (for example over the NAS share) show up on their own within that
-          # window. This is the mechanism we rely on: Immich's filesystem
-          # watcher below is a no-op in this version (it attaches no inotify
-          # watches), so the periodic scan is what actually picks up new files.
+          # window. Up to 3.x this was the only mechanism: Immich's filesystem
+          # watcher below attached no inotify watches. Since 4.0 the watcher
+          # works (one watch per directory on the share) and picks files up
+          # right away; the scan stays as the safety net for anything it
+          # misses (a full inotify table, a change while the server was down).
           scan = {
             enabled = true;
             cronExpression = "*/15 * * * *";
           };
-          # Best-effort near-instant path; harmless if it starts working in a
-          # future release. Until then the scan above does the job.
           watch.enabled = true;
         };
       };
@@ -297,8 +302,9 @@ in
     # per-user preferences (Account Settings -> Features), not server system
     # config, so they cannot go in services.immich.settings and instead ride the
     # same API pattern as the account and library above. updateMyPreferences is a
-    # partial update, so sending only these two leaves the rest untouched. It
-    # is a plain set and safe to re-run on every boot.
+    # partial update (PATCH since Immich 4.0, which dropped the PUT), so
+    # sending only these two leaves the rest untouched. It is a plain set and
+    # safe to re-run on every boot.
     systemd.services.immich-preferences = {
       description = "Immich joint account feature preferences";
       after = [ "immich-account.service" ];
@@ -324,7 +330,7 @@ in
         # API-key auth.
         auth="x-api-key: $(cat "$CREDENTIALS_DIRECTORY/api-key")"
 
-        curl -fsS -o /dev/null -X PUT "$api/users/me/preferences" -H "$auth" \
+        curl -fsS -o /dev/null -X PATCH "$api/users/me/preferences" -H "$auth" \
           -H 'Content-Type: application/json' \
           --data ${
             lib.escapeShellArg (
@@ -459,29 +465,30 @@ in
 
         auth="x-api-key: $(cat "$CREDENTIALS_DIRECTORY/api-key")"
 
-        # The asset dump below is scoped to the external library, so uploaded
-        # assets never cross the wire; the path filter in the grouping still
-        # decides what lands in albums. No library yet (registration pending
-        # or failed) also means no external assets, so nothing to sync.
-        library="$(curl -fsS "$api/libraries" -H "$auth" \
-          | jq -r --arg p "$root" 'map(select(.importPaths | index($p))) | .[0].id // empty')"
-        if [ -z "$library" ]; then
-          echo "No library imports $root yet; nothing to sync."
-          exit 0
-        fi
-
-        # Pull the library's assets (id + on-disk path), paging through the
-        # results.
+        # Pull every asset under the library root (id + on-disk path), paging
+        # through the results. The server filters on the path, so uploaded
+        # assets never cross the wire, and no library yet (registration
+        # pending or failed) simply yields nothing to sync. Unlike the legacy
+        # search fields (deprecated since 3.2), a filter search includes the
+        # trash and hidden assets (the video halves of live photos), so both
+        # are excluded explicitly: albums get what the timeline shows.
         assets="$(mktemp)"
         trap 'rm -f "$assets"' EXIT
-        page=1
-        while [ "$page" != "null" ]; do
+        cursor=""
+        while :; do
           resp="$(curl -fsS -X POST "$api/search/metadata" -H "$auth" \
             -H 'Content-Type: application/json' \
-            --data "$(jq -nc --argjson pg "$page" --arg lib "$library" \
-              '{page: $pg, size: 1000, libraryId: $lib}')")"
+            --data "$(jq -nc --arg root "$root/" --arg c "$cursor" '{
+              size: 1000,
+              filter: {
+                originalPath: {startsWith: $root},
+                trashedAt: {eq: null},
+                visibility: {in: ["timeline", "archive"]}
+              }
+            } + (if $c == "" then {} else {cursor: $c} end)')")"
           printf '%s' "$resp" | jq -c '.assets.items[] | {id, path: .originalPath}' >> "$assets"
-          page="$(printf '%s' "$resp" | jq -r '.assets.nextPage // "null"')"
+          cursor="$(printf '%s' "$resp" | jq -r '.assets.nextCursor // empty')"
+          [ -n "$cursor" ] || break
         done
 
         # Group assets under the library root by their relative directory. Files
@@ -500,6 +507,8 @@ in
         # already unique stays bare.
         groups="$(jq -s --arg root "$root" '
           def undate: sub("^[0-9]{8}(-[0-9]{2,4})?( +- +| +)"; "");
+          # Exact re-check: the server-side startsWith is an unescaped,
+          # case-insensitive ILIKE.
           map(select(.path | startswith($root + "/")))
           | map(.dir = (.path | ltrimstr($root + "/") | split("/") | .[:-1] | join("/")))
           | map(select(.dir != ""))

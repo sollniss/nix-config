@@ -89,6 +89,19 @@ let
                      '<script src="/settings.js"></script><script src="/preconfig.js"></script>'
   '';
 
+  # Body of the /auth/login shim, see the location below.
+  loginResponse = pkgs.writeText "feishin-login.json" (
+    builtins.toJSON {
+      id = "feishin-shim";
+      isAdmin = true;
+      name = username;
+      subsonicSalt = "shim";
+      subsonicToken = "shim";
+      token = "shim";
+      inherit username;
+    }
+  );
+
   proxy = {
     proxyPass = "http://unix:${socket}";
     recommendedProxySettings = true;
@@ -156,10 +169,20 @@ in
         # Consequence, by design: the login form accepts anything — the same
         # trust model as the navidrome vhost, where anyone who can reach nginx
         # is ${username}.
-        locations."= /auth/login".extraConfig = ''
-          default_type application/json;
-          return 200 '{"id":"feishin-shim","isAdmin":true,"name":"${username}","subsonicSalt":"shim","subsonicToken":"shim","token":"shim","username":"${username}"}';
-        '';
+        #
+        # Served as a static file rather than with `return`: return runs
+        # before the access phase, so it would bypass the LAN allow/deny list
+        # (gixy's return_bypasses_allow_deny). The static handler refuses the
+        # login POST with 405; error_page turns that into an internal
+        # redirect, which nginx performs as a GET, so the file is served with
+        # a 200.
+        locations."= /auth/login" = {
+          alias = loginResponse;
+          extraConfig = ''
+            default_type application/json;
+            error_page 405 =200 $uri;
+          '';
+        };
       };
     };
   };
